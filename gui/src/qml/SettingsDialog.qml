@@ -1069,7 +1069,7 @@ DialogView {
                             font.family: "Geist"
                             font.pixelSize: 14
                             color: "#a3a9b8"
-                            text: qsTr("Turns a 30 fps stream into 60 fps. While it is on, the console streams at 30 fps.")
+                            text: qsTr("Adds generated frames to a 30 fps stream for smoother motion. While it is on, the console streams at 30 fps.")
                         }
                     }
 
