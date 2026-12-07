@@ -61,6 +61,8 @@ Framelace checks GitHub for a new release when it starts. If there is one, a ban
 
 *Render Preset* **High Quality** (the default) is a good choice on both.
 
+**Network:** for the best results, connect the PS5 to your router with an Ethernet cable. Over Wi-Fi the stream drops more packets and frames arrive unevenly; frame generation smooths the motion but cannot bring back a lost frame. Wiring the Mac or PC as well helps further.
+
 ## Measured
 
 **M4 Mac mini**, 1080p30 → 60 fps, 60 Hz display, Wi-Fi, a few minutes per run:
