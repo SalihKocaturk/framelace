@@ -9,6 +9,11 @@ Framelace is a fork of [chiaki-ng](https://github.com/streetpea/chiaki-ng) (AGPL
 <p align="center"><img src="docs/images/30-vs-60.webp" width="640" alt="Same motion at 30 fps and at 60 fps with frame generation"></p>
 <p align="center"><sub>Illustration: the same motion at a true 30 vs 60 fps (animated WebP).</sub></p>
 
+## Screenshots
+
+<p align="center"><img src="docs/images/app-home.png" width="760" alt="Framelace home screen: the console list with frame generation, resolution, quality and display status"></p>
+<p align="center"><img src="docs/images/app-settings.png" width="760" alt="Settings, Video: the frame generation section"></p>
+
 ## Download
 
 Get the file for your computer from [Releases](https://github.com/SalihKocaturk/framelace/releases).
@@ -36,6 +41,12 @@ Framelace checks GitHub for a new release when it starts. If there is one, a ban
 - With frame generation on, Framelace asks the PS5 for 30 fps by itself; no fps setting needed.
 - If your GPU cannot keep up with the quality you picked, Framelace lowers it during the stream (High → Balanced → Fast), shows a short notice and keeps the lighter level.
 - With frame generation off, the stream works as in chiaki-ng.
+
+## Fixed compared with chiaki-ng
+
+- **Minimizing the window no longer ends the stream (Windows).** chiaki-ng treated a minimized window, for example after alt-tabbing out of fullscreen, as a stalled Vulkan renderer: after 3 s it ended the stream and restarted with OpenGL.
+- **No crash on quit on macOS** from a late Core Animation present callback after the Vulkan device was gone.
+- **No crash on quit while PSN consoles are still being listed.**
 
 ## Recommended settings
 
