@@ -6,8 +6,8 @@
 
 Framelace is a fork of [chiaki-ng](https://github.com/streetpea/chiaki-ng) (AGPL-3.0).
 
-<p align="center"><img src="docs/images/30-vs-60.webp" width="640" alt="Same motion at 30 fps and at 60 fps with frame generation"></p>
-<p align="center"><sub>Illustration: the same motion at a true 30 vs 60 fps (animated WebP).</sub></p>
+<p align="center"><img src="docs/images/30-vs-60.svg" width="720" alt="Same motion at 30 fps and at 60 fps with frame generation"></p>
+<p align="center"><sub>Illustration: the same motion at a true 30 vs 60 fps (animated SVG).</sub></p>
 
 ## Screenshots
 
