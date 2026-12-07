@@ -1067,8 +1067,7 @@ DialogView {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             opacity: 0.8
-                            text: qsTr("Turns a 30 fps stream into 60 fps by generating a frame between each pair of frames. Made for games locked to 30 fps, such as GTA VI. Uses the optical flow engine on NVIDIA RTX GPUs and a compute shader on other GPUs, including Apple Silicon Macs. While it is on, the stream is requested at 30 fps even if 60 is selected.
-Buffer: keep 0 ms. Raise it to 4–8 ms only if motion stutters on an unstable connection (e.g. weak Wi-Fi); every ms adds the same amount of latency.")
+                            text: qsTr("Adds generated frames to a 30 fps stream for smoother motion. While it is on, the console streams at 30 fps.")
                         }
                     }
 
