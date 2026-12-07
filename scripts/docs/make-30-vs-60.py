@@ -1,100 +1,95 @@
 #!/usr/bin/env python3
-# Draws docs/images/30-vs-60.webp: the same motion at 30 fps and at 60 fps,
+# Draws docs/images/30-vs-60.svg: the same motion at 30 fps and at 60 fps,
 # in the Framelace look (ink background, Geist, cobalt accent).
-# Usage: python3 scripts/docs/make-30-vs-60.py   (needs Pillow and img2webp)
+#
+# An animated SVG, not a GIF/WebP: the browser animates it in step with the
+# display, so the 60 fps row is really smooth and the 30 fps row really steps
+# every 33 ms. GIF/WebP frame timers are not tied to the display and judder.
+#
+# Usage: python3 scripts/docs/make-30-vs-60.py   (needs fontTools for the font subset)
+import base64
+import io
 import math
 import os
-import subprocess
-import tempfile
 
-from PIL import Image, ImageDraw, ImageFont
+from fontTools import subset
+from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FONT = os.path.join(ROOT, "gui/res/fonts/Geist-Variable.ttf")
-MONO = os.path.join(ROOT, "gui/res/fonts/GeistMono-Variable.ttf")
-OUT = os.path.join(ROOT, "docs/images/30-vs-60.webp")
+OUT = os.path.join(ROOT, "docs/images/30-vs-60.svg")
 
-W, H, SS = 960, 400, 3           # output size and supersampling
-FPS, SECONDS = 60, 2.4           # the animation runs at a true 60 fps
-INK, CARD = (7, 8, 13), (17, 20, 28)
-HAIR = (36, 40, 50)
-TEXT, SECOND, MUTED = (238, 240, 245), (163, 169, 184), (122, 130, 150)
-ACCENT = (110, 168, 255)
+W, H = 960, 340
+SECONDS = 2.4
+INK, CARD, HAIR = "#07080d", "#11141c", "#242832"
+TEXT, SECOND, ACCENT = "#eef0f5", "#a3a9b8", "#6ea8ff"
+LEFT, RIGHT = 80, W - 80
 
 
-def font(path, size, weight):
-    f = ImageFont.truetype(path, size * SS)
-    try:
-        f.set_variation_by_axes([weight])
-    except Exception:
-        pass
-    return f
+def font_face(weight, text):
+    """A subset of Geist at one weight, as a base64 @font-face source."""
+    f = instancer.instantiateVariableFont(TTFont(FONT), {"wght": weight})
+    opts = subset.Options()
+    opts.layout_features = ["kern"]
+    sub = subset.Subsetter(opts)
+    sub.populate(text=text)
+    sub.subset(f)
+    buf = io.BytesIO()
+    f.save(buf)
+    return base64.b64encode(buf.getvalue()).decode()
 
 
 def position(t):
-    # one smooth back-and-forth sweep per loop
     return 0.5 - 0.5 * math.cos(2 * math.pi * t / SECONDS)
 
 
-def lace(d, x, y, filled):
-    # the Framelace mark: a real frame is a filled bar, a generated one is outlined
-    w, h, r = 6 * SS, 18 * SS, 2 * SS
-    box = [x - w // 2, y - h // 2, x + w // 2, y + h // 2]
-    if filled:
-        d.rounded_rectangle(box, r, fill=ACCENT)
+def x_at(t):
+    return LEFT + position(t) * (RIGHT - LEFT)
+
+
+def row(y, title, caption, color, fps, smooth):
+    n = int(fps * SECONDS)
+    xs = [x_at(k / fps) for k in range(n)]
+    if smooth:
+        # 60 samples a second, interpolated by the browser at the display's refresh
+        values = ";".join(f"{v:.2f}" for v in xs + [xs[0]])
+        times = ";".join(f"{k / n:.5f}" for k in range(n + 1))
+        mode = "linear"
     else:
-        d.rounded_rectangle(box, r, outline=ACCENT, width=int(1.5 * SS))
-
-
-def frame(i, fonts):
-    s = lambda v: int(v * SS)
-    img = Image.new("RGB", (s(W), s(H)), INK)
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([s(24), s(24), s(W - 24), s(H - 24)], s(16), fill=CARD, outline=HAIR, width=s(1))
-
-    t60 = i / FPS
-    t30 = (i // 2) * 2 / FPS     # the 30 fps row only gets a new picture every other slot
-    left, right = s(80), s(W - 80)
-    rows = [
-        (s(140), "30 fps", "Stream from the console", t30, TEXT, False),
-        (s(290), "60 fps", "With frame generation", t60, ACCENT, True),
-    ]
-    big, small, mono = fonts
-    for y, title, caption, t, dot, fg in rows:
-        d.text((left, y - s(62)), title, font=big, fill=dot if fg else TEXT)
-        d.text((right, y - s(52)), caption, font=small, fill=SECOND, anchor="ra")
-        d.rounded_rectangle([left, y - s(2), right, y + s(2)], s(2), fill=HAIR)
-        if fg:
-            # the last few slots behind the dot: filled = real frame, outlined = generated
-            for k in range(1, 5):
-                pk = position((i - k) / FPS)
-                lace(d, left + int(pk * (right - left)), y, (i - k) % 2 == 0)
-        x = left + int(position(t) * (right - left))
-        r = s(14)
-        d.ellipse([x - r, y - r, x + r, y + r], fill=dot)
-
-    d.text((left, s(H - 60)), "real frame", font=mono, fill=MUTED)
-    lace(d, left + s(100), s(H - 52), True)
-    d.text((left + s(124), s(H - 60)), "generated frame", font=mono, fill=MUTED)
-    lace(d, left + s(256), s(H - 52), False)
-    return img.resize((W, H), Image.LANCZOS)
+        # a new position only every 1/30 s: what a 30 fps stream shows
+        values = ";".join(f"{v:.2f}" for v in xs)
+        times = ";".join(f"{k / n:.5f}" for k in range(n))
+        mode = "discrete"
+    anim = (f'<animate attributeName="cx" dur="{SECONDS}s" repeatCount="indefinite" '
+            f'calcMode="{mode}" values="{values}" keyTimes="{times}"/>')
+    return f'''
+  <text x="{LEFT}" y="{y - 34}" class="title" fill="{color}">{title}</text>
+  <text x="{RIGHT}" y="{y - 36}" class="caption" text-anchor="end">{caption}</text>
+  <rect x="{LEFT}" y="{y - 2}" width="{RIGHT - LEFT}" height="4" rx="2" fill="{HAIR}"/>
+  <circle cx="{xs[0]:.2f}" cy="{y}" r="14" fill="{color}">{anim}</circle>'''
 
 
 def main():
-    fonts = (font(FONT, 30, 500), font(FONT, 15, 400), font(MONO, 12, 400))
-    n = int(FPS * SECONDS)
-    with tempfile.TemporaryDirectory() as tmp:
-        paths = []
-        for i in range(n):
-            p = os.path.join(tmp, f"{i:04d}.png")
-            frame(i, fonts).save(p)
-            paths.append(p)
-        # 17, 17, 16 ms repeating averages exactly 16.67 ms (60 fps)
-        args = ["img2webp", "-loop", "0", "-lossy", "-q", "82", "-m", "6"]
-        for i, p in enumerate(paths):
-            args += ["-d", "16" if i % 3 == 2 else "17", p]
-        subprocess.run(args + ["-o", OUT], check=True)
-    print(OUT)
+    medium = font_face(500, "30 fps60 fps")
+    regular = font_face(400, "Stream from the consoleWith frame generation")
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
+  <title>The same motion at 30 fps and at 60 fps with frame generation</title>
+  <style>
+    @font-face {{ font-family: "GeistM"; src: url(data:font/ttf;base64,{medium}) format("truetype"); }}
+    @font-face {{ font-family: "GeistR"; src: url(data:font/ttf;base64,{regular}) format("truetype"); }}
+    .title {{ font-family: "GeistM", -apple-system, "Segoe UI", sans-serif; font-size: 30px; }}
+    .caption {{ font-family: "GeistR", -apple-system, "Segoe UI", sans-serif; font-size: 15px; fill: {SECOND}; }}
+  </style>
+  <rect width="{W}" height="{H}" fill="{INK}"/>
+  <rect x="24.5" y="24.5" width="{W - 49}" height="{H - 49}" rx="16" fill="{CARD}" stroke="{HAIR}"/>
+  {row(130, "30 fps", "Stream from the console", TEXT, 30, False)}
+  {row(250, "60 fps", "With frame generation", ACCENT, 60, True)}
+</svg>
+'''
+    with open(OUT, "w") as f:
+        f.write(svg)
+    print(OUT, len(svg), "bytes")
 
 
 if __name__ == "__main__":
