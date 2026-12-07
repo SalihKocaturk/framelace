@@ -23,7 +23,7 @@ Get the file for your computer from [Releases](https://github.com/SalihKocaturk/
 | **macOS** (Apple Silicon, M1 or newer) | `framelace-macos-arm64.dmg` | a compute shader (Metal, through MoltenVK) |
 | **Windows** (NVIDIA RTX 20 series or newer, or AMD / Intel with Vulkan video decode) | `framelace-setup.exe` | the optical flow engine on RTX, a compute shader on AMD / Intel |
 
-**macOS:** open the DMG and drag **Framelace** to Applications. The app is not signed or notarized, so the first time right-click it → *Open*, or run `xattr -cr /Applications/Framelace.app`.
+**macOS:** open the DMG and drag **Framelace** to Applications. The app is signed with a Developer ID and notarized by Apple (from 1.6.1), so it opens like any other app.
 
 **Windows:** run the installer. It is not code-signed yet, so SmartScreen may warn on first run (*More info → Run anyway*).
 
