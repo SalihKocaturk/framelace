@@ -1219,6 +1219,23 @@ DialogView {
 
                     Label {
                         Layout.alignment: Qt.AlignRight
+                        text: qsTr("Show Performance Stats:")
+                    }
+
+                    C.CheckBox {
+                        checked: Chiaki.settings.showStreamStats
+                        onToggled: Chiaki.settings.showStreamStats = !Chiaki.settings.showStreamStats
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Shows bitrate, packet loss, dropped frames and frame generation output fps on top of the stream.")
+                    }
+
+                    Label {
+                        Layout.alignment: Qt.AlignRight
+                        text: qsTr("(Unchecked)")
+                    }
+
+                    Label {
+                        Layout.alignment: Qt.AlignRight
                         text: qsTr("Renderer Backend:")
                     }
 
@@ -2054,6 +2071,7 @@ DialogView {
                         }
 
                         C.CheckBox {
+                            lastInFocusChain: true
                             checked: Chiaki.settings.iDROnFECFailureEnabled
                             onToggled: Chiaki.settings.iDROnFECFailureEnabled = !Chiaki.settings.iDROnFECFailureEnabled
                         }
@@ -2061,22 +2079,6 @@ DialogView {
                         Label {
                             Layout.alignment: Qt.AlignRight
                             text: qsTr("(Checked)")
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Show Stream Stats During Gameplay")
-                        }
-
-                        C.CheckBox {
-                            lastInFocusChain: true
-                            checked: Chiaki.settings.showStreamStats
-                            onToggled: Chiaki.settings.showStreamStats = !Chiaki.settings.showStreamStats
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("(Unchecked)")
                         }
                     }
                 }
