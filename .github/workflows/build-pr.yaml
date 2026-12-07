@@ -258,6 +258,8 @@ jobs:
     runs-on: macos-15
     permissions:
       contents: write
+    env:
+      HAS_DEVID: ${{ secrets.MACOS_CERT_P12 != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -314,6 +316,40 @@ jobs:
           rm -f Framelace.dmg
           hdiutil create -srcfolder Framelace.app Framelace.dmg
           codesign --force --entitlements gui/entitlements.xml --deep --sign - Framelace.dmg
+          cp Framelace.dmg framelace-macos-arm64.dmg
+
+      # With the Developer ID secrets (pull requests from this repository), replace the
+      # ad-hoc signed DMG with one signed by Developer ID, notarized and stapled, so it
+      # opens without the Gatekeeper warning. Forks have no secrets and keep the ad-hoc DMG.
+      - name: Sign and notarize (Developer ID)
+        if: env.HAS_DEVID == 'true'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          { read -r keychain; read -r identity; } < <(scripts/macos-keychain.sh import)
+          key="$RUNNER_TEMP/notary.p8"
+          trap 'scripts/macos-keychain.sh delete "$keychain"; rm -f "$key"' EXIT
+          test -n "$identity"
+          codesign --remove-signature Framelace.app || true
+          scripts/macos-sign.sh Framelace.app "$identity"
+          rm -f Framelace.dmg framelace-macos-arm64.dmg
+          hdiutil create -volname Framelace -srcfolder Framelace.app -ov -format UDZO Framelace.dmg
+          codesign --force --timestamp --sign "$identity" Framelace.dmg
+          echo "$NOTARY_KEY_P8" | base64 --decode > "$key"
+          xcrun notarytool submit Framelace.dmg --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --timeout 1h --output-format json > "$RUNNER_TEMP/notary.json" || true
+          cat "$RUNNER_TEMP/notary.json"
+          id="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("id", ""))' "$RUNNER_TEMP/notary.json")"
+          status="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("status", ""))' "$RUNNER_TEMP/notary.json")"
+          if [ "$status" != "Accepted" ]; then
+            [ -n "$id" ] && xcrun notarytool log "$id" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
+            exit 1
+          fi
+          xcrun stapler staple Framelace.dmg
+          spctl --assess --type open --context context:primary-signature -vv Framelace.dmg
           cp Framelace.dmg framelace-macos-arm64.dmg
 
       - name: Upload chiaki-ng Artifact
