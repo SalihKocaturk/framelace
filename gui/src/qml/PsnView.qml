@@ -11,7 +11,7 @@ Rectangle {
     property bool textVisible: true
     property bool registOnly: false
     property list<Item> restoreFocusItems
-    color: "black"
+    color: "#07080d"
 
     StackView.onActivated: infoLabel.visible = false
 
@@ -20,7 +20,7 @@ Rectangle {
             return;
         allowClose = false;
         cancelling = true;
-        infoLabel.text = qsTr("Cancelling connection with console over PSN ...");
+        infoLabel.text = qsTr("Cancelling");
         Chiaki.psnCancel(false);
     }
 
@@ -52,72 +52,118 @@ Rectangle {
         onClicked: view.stop()
     }
 
-    Label {
-        id: infoLabel
+    // Same look as the stream's connecting screen: the lace strip, a title, a muted hint
+    Item {
+        id: spinner
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: -48
+        width: laceRow.implicitWidth
+        height: 28
+        visible: !errorTitleLabel.visible
+        property real phase: 0
+        NumberAnimation on phase {
+            running: spinner.visible
+            from: 0; to: 10
+            duration: 1400
+            loops: Animation.Infinite
+        }
+        Row {
+            id: laceRow
+            anchors.centerIn: parent
+            spacing: 4
+            Repeater {
+                model: 10
+                Rectangle {
+                    required property int index
+                    width: 6
+                    height: 28
+                    radius: 2
+                    color: index % 2 === 0 ? "#eef0f5" : "transparent"
+                    border.width: index % 2 === 0 ? 0 : 1.5
+                    border.color: "#6ea8ff"
+                    opacity: Math.floor(spinner.phase) === index ? 1.0 : 0.22
+                    Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                }
+            }
+        }
+    }
+
+    Text {
+        id: infoLabel
+        anchors {
+            top: spinner.bottom
+            horizontalCenter: parent.horizontalCenter
+            topMargin: 28
+        }
+        width: Math.min(parent.width - 64, 560)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
         opacity: textVisible ? 1.0: 0.0
         visible: opacity
-        text: qsTr("Establishing connection with console over PSN ...")
+        text: qsTr("Connecting over the internet")
+        font.family: "Geist"
+        font.pixelSize: 20
+        font.weight: Font.Medium
+        color: "#eef0f5"
         Behavior on opacity { NumberAnimation { duration: 250 } }
     }
 
-    Item {
+    Text {
+        id: closeMessageLabel
         anchors {
-            top: parent.verticalCenter
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
+            top: infoLabel.bottom
+            horizontalCenter: parent.horizontalCenter
+            topMargin: 10
         }
+        horizontalAlignment: Text.AlignHCenter
+        lineHeight: 1.4
+        font.family: "Geist"
+        font.pixelSize: 14
+        color: "#7a8296"
+        opacity: (textVisible && !cancelling) ? 1.0: 0.0
+        visible: opacity
+        text: {
+            var typeString = registOnly ? qsTr("Registering through PSN") : qsTr("Through PSN")
+            var key = Chiaki.controllers.length ? (root.controllerButton("circle").includes("deck") ? "B" : "Circle") : qsTr("Esc or right-click")
+            return typeString + "\n" + qsTr("Press %1 to cancel").arg(key)
+        }
+    }
 
-        BusyIndicator {
-            id: spinner
-            anchors.centerIn: parent
-            width: 70
-            height: width
+    Text {
+        id: errorTitleLabel
+        anchors {
+            bottom: parent.verticalCenter
+            horizontalCenter: parent.horizontalCenter
         }
+        font.family: "Geist"
+        font.pixelSize: 20
+        font.weight: Font.Medium
+        color: "#eef0f5"
+        visible: text
+        onVisibleChanged: {
+            if (visible) {
+                textVisible = false
+                view.allowClose = false
+                view.grabInput(errorTitleLabel)
+            }
+        }
+        Keys.onReturnPressed: root.showMainView()
+        Keys.onEscapePressed: root.showMainView()
+    }
 
-        Label {
-            id: closeMessageLabel
-            anchors {
-                top: spinner.bottom
-                horizontalCenter: spinner.horizontalCenter
-                topMargin: 30
-            }
-            opacity: (textVisible && !cancelling) ? 1.0: 0.0
-            visible: opacity
-            text: {
-                var typeString = registOnly ? qsTr("automatic registration") : qsTr("remote connection via PSN")
-                qsTr("Press %1 to cancel %2").arg(Chiaki.controllers.length ? (root.controllerButton("circle").includes("deck") ? "B" : "Circle") : "escape or right-click").arg(typeString)
-            }
+    Text {
+        id: errorTextLabel
+        anchors {
+            top: errorTitleLabel.bottom
+            horizontalCenter: parent.horizontalCenter
+            topMargin: 10
         }
-
-        Label {
-            id: errorTitleLabel
-            anchors {
-                bottom: spinner.top
-                horizontalCenter: spinner.horizontalCenter
-            }
-            font.pixelSize: 24
-            visible: text
-            onVisibleChanged: {
-                if (visible) {
-                    textVisible = false
-                    view.allowClose = false
-                    view.grabInput(errorTitleLabel)
-                }
-            }
-            Keys.onReturnPressed: root.showMainView()
-            Keys.onEscapePressed: root.showMainView()
-        }
-
-        Label {
-            id: errorTextLabel
-            anchors {
-                top: errorTitleLabel.bottom
-                horizontalCenter: errorTitleLabel.horizontalCenter
-                topMargin: 10
-            }
-        }
+        width: Math.min(parent.width - 64, 560)
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        font.family: "Geist"
+        font.pixelSize: 14
+        color: "#a3a9b8"
     }
 
     Timer {
@@ -181,18 +227,18 @@ Rectangle {
             switch(Chiaki.connectState)
             {
                 case Chiaki.PsnConnectState.LinkingConsole:
-                    infoLabel.text = registOnly ? qsTr("Registering PlayStation console with chiaki-ng ...") : qsTr("Linking chiaki-ng with PlayStation console ...")
+                    infoLabel.text = registOnly ? qsTr("Registering your console") : qsTr("Linking with your console")
                     view.allowClose = false
                     break
                 case Chiaki.PsnConnectState.RegisteringConsole:
                     view.registOnly = true;
                     break
                 case Chiaki.PsnConnectState.RegistrationFinished:
-                    infoLabel.text = qsTr("Successfully registered console")
+                    infoLabel.text = qsTr("Console registered")
                     failTimer.restart()
                     break
                 case Chiaki.PsnConnectState.DataConnectionStart:
-                    infoLabel.text = qsTr("Console Linked ... Establishing data connection with console over PSN ...")
+                    infoLabel.text = qsTr("Console linked, opening the connection")
                     view.allowClose = true
                     break
                 case Chiaki.PsnConnectState.DataConnectionFinished:
@@ -200,21 +246,21 @@ Rectangle {
                     break
                 case Chiaki.PsnConnectState.ConnectFailed:
                     if(!cancelling)
-                        infoLabel.text = qsTr("Connection over PSN failed closing ...")
+                        infoLabel.text = qsTr("Connection over PSN failed")
                     failTimer.running = true
                     break
                 case Chiaki.PsnConnectState.ConnectFailedStart:
                     if(!cancelling)
-                        infoLabel.text = qsTr("PSN couldn't establish connection with PlayStation. Please try again ...")
+                        infoLabel.text = qsTr("PSN couldn't reach your console. Try again.")
                     failTimer.running = true
                     break
                 case Chiaki.PsnConnectState.ConnectFailedConsoleUnreachable:
                     if(!cancelling)
-                        infoLabel.text = qsTr("Couldn't contact PlayStation over established connection, likely unsupported network type")
+                        infoLabel.text = qsTr("Couldn't reach your console over this connection. This network type may not be supported.")
                     failTimer.running = true
                     break
                 case Chiaki.PsnConnectState.WaitingForInternet:
-                    infoLabel.text = qsTr("Establishing Internet Connection to PSN...")
+                    infoLabel.text = qsTr("Waiting for an internet connection")
                     break
             }
         }
