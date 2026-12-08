@@ -52,7 +52,7 @@ then
     chmod +x appimagetool-aarch64.AppImage
     ./qemu-aarch64-static ./linuxdeploy-${ARCH}.AppImage \
         --appdir="${appdir}" \
-        -e "${appdir}/usr/bin/chiaki" \
+        -e "${appdir}/usr/bin/framelace" \
         -d "${appdir}/usr/share/applications/chiaking.desktop" \
         --exclude-library='libva*' \
         --exclude-library='libvulkan*' \
@@ -62,7 +62,7 @@ then
 else
     ./linuxdeploy-${ARCH}.AppImage \
         --appdir="${appdir}" \
-        -e "${appdir}/usr/bin/chiaki" \
+        -e "${appdir}/usr/bin/framelace" \
         -d "${appdir}/usr/share/applications/chiaking.desktop" \
         --plugin qt \
         --exclude-library='libva*' \
