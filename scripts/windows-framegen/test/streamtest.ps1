@@ -4,7 +4,7 @@ if (-not $env:FRAMELACE_PS5_IP) { throw 'Set FRAMELACE_PS5_IP to the PS5 address
 $env:QT_FORCE_STDERR_LOGGING = '1'
 $logdir = "$env:APPDATA\Chiaki\Chiaki\log"
 $before = (Get-ChildItem "$logdir\chiaki_session_*.log" | Sort-Object LastWriteTime -Descending | Select-Object -First 1).Name
-$proc = Start-Process "$PSScriptRoot\..\..\..\chiaki-ng-Win\chiaki.exe" -RedirectStandardError "$env:TEMP\fl-new3.log" -PassThru
+$proc = Start-Process "$PSScriptRoot\..\..\..\framelace-Win\framelace.exe" -RedirectStandardError "$env:TEMP\fl-new3.log" -PassThru
 $ping = New-Object System.Net.NetworkInformation.Ping
 $ok = 0; $to = 0; $slow = 0; $tl = @()
 $end = (Get-Date).AddSeconds(150)

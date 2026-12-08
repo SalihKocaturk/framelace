@@ -76,7 +76,7 @@ smearing until the next keyframe.
 Fix: enable the existing setting `settings/idr_on_fec_failure`. On macOS:
 
 ```
-defaults write com.chiaki.Chiaki settings.idr_on_fec_failure -bool true
+defaults write com.framelace.Framelace settings.idr_on_fec_failure -bool true
 ```
 
 With it, chiaki asks the PS5 for an IDR frame on an FEC failure, and the picture
@@ -108,7 +108,7 @@ slowed down.
 ## Logs
 
 - chiaki's own session logs, written on every run:
-  `~/Library/Application Support/Chiaki/Chiaki/log/chiaki_session_*.log`.
+  `~/Library/Application Support/Framelace/Framelace/log/framelace_session_*.log`.
   - Every 10 s there is a `[fgmeasure]` line (latency, image gaps, hitches,
     stalls, GPU time) and a `[framegen]` line (lead, skipped, drained, stream_lost).
 - `~/Desktop/chiaki-benchmark.sh` launches chiaki and, after it quits, writes a

@@ -4,8 +4,8 @@
 #define MyAppName "Framelace"
 #define MyAppPublisher "SalihKocaturk (fork of chiaki-ng by Street Pea)"
 #define MyAppURL "https://github.com/SalihKocaturk/framelace"
-#define MyAppExeName "chiaki.exe"
-#define MyAppPath "..\chiaki-ng-Win"
+#define MyAppExeName "framelace.exe"
+#define MyAppPath "..\framelace-Win"
 #define MyAppVersion() \
   GetVersionComponents(MyAppPath + "\" + MyAppExeName, Local[0], Local[1], Local[2], Local[3]), \
   Str(Local[0]) + "." + Str(Local[1]) + "." + Str(Local[2])
@@ -40,7 +40,7 @@ LicenseFile=..\LICENSES\AGPL-3.0-only-OpenSSL.txt
 PrivilegesRequiredOverridesAllowed=dialog
 OutputBaseFilename=framelace-setup
 OutputDir=..
-SetupIconFile=..\gui\chiaking.ico
+SetupIconFile=..\gui\framelace.ico
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
@@ -75,6 +75,10 @@ Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; Before 1.6.4 the program was chiaki.exe; the shortcuts now point to framelace.exe.
+Type: files; Name: "{app}\chiaki.exe"
 
 [Files]
 Source: "{#MyAppPath}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion

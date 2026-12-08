@@ -49,10 +49,10 @@ function Step-Build {
 
 function Step-Deploy {
     Set-Location $src
-    $out = "$src\chiaki-ng-Win"
+    $out = "$src\framelace-Win"
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
     New-Item -ItemType Directory $out | Out-Null
-    Copy-Item build\gui\chiaki.exe, build\third-party\cpp-steam-tools\cpp-steam-tools.dll $out
+    Copy-Item build\gui\framelace.exe, build\third-party\cpp-steam-tools\cpp-steam-tools.dll $out
     Copy-Item scripts\qtwebengine_import.qml gui\src\qml\
     # CI uses a fixed DLL list that is stale for newer vcpkg (e.g. lcms2-2.dll, no hidapi/fftw3 when
     # SteamDeck support is off). Resolve the real import closure with dumpbin instead.
@@ -73,7 +73,7 @@ function Step-Deploy {
             }
         }
     }
-    Invoke-Logged 'deploy' "windeployqt.exe --no-translations --qmldir=gui\src\qml --release `"$out\chiaki.exe`""
+    Invoke-Logged 'deploy' "windeployqt.exe --no-translations --qmldir=gui\src\qml --release `"$out\framelace.exe`""
     # qtwebengine_import.qml is only needed by windeployqt scanning; keep the source tree clean.
     Remove-Item gui\src\qml\qtwebengine_import.qml
 }

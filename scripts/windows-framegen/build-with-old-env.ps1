@@ -27,10 +27,10 @@ switch ($Step) {
  'build' { Invoke-Logged 'build' 'cmake --build build --config Release --target chiaki' }
  'deploy' {
     # Start from the old deployed folder (same Qt/deps), then drop in the new exe.
-    $out = "$src\chiaki-ng-Win"
+    $out = "$src\framelace-Win"
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
     Copy-Item -Recurse "$old\chiaki-ng\chiaki-ng-Win" $out
-    Copy-Item -Force build\gui\chiaki.exe, build\third-party\cpp-steam-tools\cpp-steam-tools.dll $out
+    Copy-Item -Force build\gui\framelace.exe, build\third-party\cpp-steam-tools\cpp-steam-tools.dll $out
     Write-Host "[deploy] OK"
  }
 }
