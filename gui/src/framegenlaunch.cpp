@@ -116,7 +116,9 @@ void FrameGenLaunch::run(Settings *settings)
     // CHIAKI_LAUNCH_LOCALE: test-only override (e.g. tr_TR, ja_JP).
     const QString forced = qEnvironmentVariable("CHIAKI_LAUNCH_LOCALE");
     launch.lang = forced.isEmpty() ? QLocale::system().name() : forced;
-    launch.enabled = settings->GetFrameGenEnabled();
+    // Frame generation only runs with Direct Mapping; with Frame Queue it is off
+    // whatever the stored flag says, so show it as off here.
+    launch.enabled = settings->GetFrameGenEnabled() && settings->GetDirectFrameMapping();
     launch.qual = settings->GetFrameGenQuality();
     launch.buffer_ms = settings->GetFrameGenBufferMs();
 
@@ -150,8 +152,11 @@ void FrameGenLaunch::run(Settings *settings)
     QGuiApplication::setQuitOnLastWindowClosed(quit_on_last);
 
     // Unsupported GPU: keep the stored on/off value (may move to an RTX machine).
-    if (launch.is_supported)
+    if (launch.is_supported) {
         settings->SetFrameGenEnabled(launch.enabled);
+        if (launch.enabled)
+            settings->SetDirectFrameMapping(true);
+    }
     settings->SetFrameGenQuality(launch.qual);
     settings->SetFrameGenBufferMs(launch.buffer_ms);
 }

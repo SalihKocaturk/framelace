@@ -624,9 +624,9 @@ Pane {
                 readonly property var resNames: ["360p", "540p", "720p", "1080p"]
                 SetupTile {
                     label: qsTr("Frame generation")
-                    value: Chiaki.settings.frameGenEnabled ? qsTr("On") : qsTr("Off")
-                    detail: Chiaki.settings.frameGenEnabled ? qsTr("30 → 60 fps") : qsTr("console frame rate")
-                    accentValue: Chiaki.settings.frameGenEnabled
+                    value: (Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping && Chiaki.settings.rendererBackend == 0) ? qsTr("On") : qsTr("Off")
+                    detail: (Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping && Chiaki.settings.rendererBackend == 0) ? qsTr("30 → 60 fps") : qsTr("console frame rate")
+                    accentValue: Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping && Chiaki.settings.rendererBackend == 0
                 }
                 SetupTile {
                     label: qsTr("Resolution")
