@@ -361,7 +361,8 @@ public:
     {
         if (!owner)
             return;
-        label->setText(QStringLiteral("<span style=\"color:#6ea8ff\">\u25CF</span>&nbsp;&nbsp;") + text.toHtmlEscaped());
+        label->setText(QStringLiteral("<span style=\"color:#6ea8ff\">\u25CF</span>&nbsp;&nbsp;")
+            + text.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
         adjustSize();
         const QRect g = owner->geometry();
         move(g.x() + (g.width() - width()) / 2, g.y() + 24);
@@ -6967,6 +6968,11 @@ void QmlMainWindow::setRefreshRate(double hz)
 #endif
     qCInfo(chiakiGui).noquote() << QStringLiteral("[display] refresh %1 Hz%2").arg(hz, 0, 'f', 2)
         .arg(ok ? QString() : QStringLiteral(": not 60 Hz, frame gen pacing will be uneven (set the display to 60 Hz)"));
+    // The log alone goes unseen: tell the player, who can fix it in the display settings.
+    if (!ok && notice_overlay_widget)
+        notice_overlay_widget->showNotice(tr("Your display runs at %1 Hz, so frame generation may stutter.\n"
+            "Set it to 60 or 120 Hz, or turn on G-Sync / FreeSync if your display has it.")
+            .arg(qRound(hz)), 12000);
 }
 
 void QmlMainWindow::fgReset()
