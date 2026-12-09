@@ -111,6 +111,19 @@ void QmlSettings::setShowStreamStats(bool enabled)
     emit showStreamStatsChanged();
 }
 
+int QmlSettings::language() const
+{
+    const QString code = settings->GetLanguage();
+    return code == QStringLiteral("en") ? 1 : code == QStringLiteral("tr") ? 2 : 0;
+}
+
+void QmlSettings::setLanguage(int index)
+{
+    static const char *codes[] = { "", "en", "tr" };
+    settings->SetLanguage(QString::fromLatin1(codes[qBound(0, index, 2)]));
+    emit languageChanged();
+}
+
 bool QmlSettings::streamerMode() const
 {
     return settings->GetStreamerMode();

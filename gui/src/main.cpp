@@ -27,6 +27,7 @@ extern "C" __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 #include <qmlmainwindow.h>
 #include <framegenlaunch.h>
 #include <QApplication>
+#include "jsontranslator.h"
 #include <QFontDatabase>
 #include <QtTypes>
 
@@ -257,6 +258,12 @@ int real_main(int argc, char *argv[])
 	bool exit_app_on_stream_exit = parser.isSet(stream_exit_option);
 	if(parser.isSet(profile_option))
 		settings.SetCurrentProfile(parser.value(profile_option));
+
+	// Interface language (Settings > General > Language), before any window is built.
+	static JsonTranslator translator;
+	const QString language = JsonTranslator::pick(settings.GetLanguage());
+	if(!language.isEmpty() && translator.loadLanguage(language))
+		app.installTranslator(&translator);
 	Settings alt_settings(parser.isSet(profile_option) ? "" : settings.GetCurrentProfile());
 	if(!settings.GetCurrentProfile().isEmpty())
 		QGuiApplication::setApplicationDisplayName(QString("Framelace:%1").arg(settings.GetCurrentProfile()));
