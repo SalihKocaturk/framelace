@@ -61,6 +61,9 @@
     <file>steam_logo.png</file>
     <file>steam_portrait.png</file>
   </qresource>
+  <qresource prefix="/i18n">
+    <file alias="tr.json">i18n/tr.json</file>
+  </qresource>
   <qresource prefix="/fonts">
     <file alias="Geist-Variable.ttf">fonts/Geist-Variable.ttf</file>
     <file alias="GeistMono-Variable.ttf">fonts/GeistMono-Variable.ttf</file>

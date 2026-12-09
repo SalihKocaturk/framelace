@@ -96,7 +96,7 @@ DialogView {
     function focusCurrentTabFirstItem() {
         let item = null;
         switch (bar.currentIndex) {
-        case 0: item = disconnectAction; break;
+        case 0: item = languageCombo; break;
         case 1: item = hwDecoderCombo; break;
         case 2: item = consoleSelection; break;
         case 3: item = audioOutDevice; break;
@@ -506,13 +506,37 @@ DialogView {
 
                             Label {
                                 Layout.alignment: Qt.AlignRight
+                                text: qsTr("Language:")
+                            }
+
+                        C.ComboBox {
+                            id: languageCombo
+                            Layout.preferredWidth: 400
+                            firstInFocusChain: true
+                            model: [qsTr("System"), "English", "Türkçe"]
+                            currentIndex: Chiaki.settings.language
+                            onActivated: (index) => {
+                                if (index === Chiaki.settings.language)
+                                    return;
+                                Chiaki.settings.language = index;
+                                if (Chiaki.settings.restartApplication())
+                                    Qt.quit();
+                            }
+                        }
+
+                        Label {
+                            Layout.alignment: Qt.AlignRight
+                            text: qsTr("(System)")
+                        }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
                                 text: qsTr("Action On Disconnect:")
                             }
 
                         C.ComboBox {
                             id: disconnectAction
                             Layout.preferredWidth: 400
-                            firstInFocusChain: true
                             model: [qsTr("Do Nothing"), qsTr("Enter Sleep Mode"), qsTr("Ask")]
                             currentIndex: Chiaki.settings.disconnectAction
                             onActivated: index => Chiaki.settings.disconnectAction = index

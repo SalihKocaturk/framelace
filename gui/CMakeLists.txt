@@ -29,6 +29,7 @@ set(SOURCE_FILES
 	include/sessionlog.h
 	src/sessionlog.cpp
 	include/settings.h
+	include/jsontranslator.h
 	src/settings.cpp
 	include/host.h
 	src/host.cpp
