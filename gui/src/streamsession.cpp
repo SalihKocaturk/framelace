@@ -277,6 +277,14 @@ StreamSessionConnectInfo::StreamSessionConnectInfo(
 	key_map = settings->GetControllerMappingForDecoding();
 	decoder = settings->GetDecoder();
 	hw_decoder = settings->GetHardwareDecoder();
+	// Frame generation only takes hardware-decoded frames (Vulkan, or NV12/P010
+	// from VideoToolbox / D3D11VA). With "none" the decoder outputs YUV420P and
+	// frame generation silently stays off, so pick the hardware decoder instead.
+	if(settings->GetFrameGenEnabled() && (hw_decoder.isEmpty() || hw_decoder == QStringLiteral("none")))
+	{
+		qWarning() << "Frame generation needs a hardware decoder; using \"auto\" instead of \"none\" for this stream";
+		hw_decoder = QStringLiteral("auto");
+	}
 	hw_device_ctx = nullptr;
 	audio_out_device = settings->GetAudioOutDevice();
 	audio_in_device = settings->GetAudioInDevice();

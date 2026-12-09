@@ -1104,11 +1104,13 @@ DialogView {
 
                     C.CheckBox {
                         id: frameGenCheck
-                        enabled: Chiaki.settings.rendererBackend == 0 && Chiaki.settings.directFrameMapping
-                        checked: Chiaki.settings.frameGenEnabled
+                        enabled: Chiaki.settings.rendererBackend == 0
+                        // Shown on only when it can run: it needs Direct Mapping.
+                        checked: Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping
                         onToggled: {
                             Chiaki.settings.frameGenEnabled = checked;
                             if (checked) {
+                                Chiaki.settings.directFrameMapping = true;
                                 Chiaki.settings.fpsLocalPS4 = 30;
                                 Chiaki.settings.fpsRemotePS4 = 30;
                                 Chiaki.settings.fpsLocalPS5 = 30;
