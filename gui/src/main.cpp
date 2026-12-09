@@ -47,6 +47,7 @@ extern "C" __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 
 #include <QCommandLineParser>
 #include <QMap>
+#include <QSettings>
 #include <QSurfaceFormat>
 
 Q_DECLARE_METATYPE(ChiakiLogLevel)
@@ -69,6 +70,47 @@ static const QMap<QString, CLICommand> cli_commands = {
 };
 #endif
 
+// Before 1.6.4 the settings were stored under the name "Chiaki" (com.chiaki.Chiaki on macOS,
+// HKCU\Software\Chiaki on Windows). Copy them once to the "Framelace" name so registered
+// consoles, the PSN login and profiles carry over. The old files are left for chiaki-ng.
+static void CopySettingsFromChiaki()
+{
+	const QString old_org = QStringLiteral("Chiaki");
+	QSettings old_main(old_org, QStringLiteral("Chiaki"));
+	old_main.setFallbacksEnabled(false);
+	QSettings new_main(QCoreApplication::organizationName(), QCoreApplication::applicationName());
+	new_main.setFallbacksEnabled(false);
+	if(!new_main.allKeys().isEmpty() || old_main.allKeys().isEmpty())
+		return;
+
+	QList<QPair<QString, QString>> names = {
+		{ QStringLiteral("Chiaki"), QCoreApplication::applicationName() },
+		{ QStringLiteral("pl_render_params"), QStringLiteral("pl_render_params") },
+	};
+	const int count = old_main.beginReadArray("profiles");
+	for(int i = 0; i < count; i++)
+	{
+		old_main.setArrayIndex(i);
+		const QString profile = old_main.value("settings/profile_name").toString();
+		if(!profile.isEmpty())
+			names.append({ QStringLiteral("Chiaki-%1").arg(profile), QStringLiteral("%1-%2").arg(QCoreApplication::applicationName(), profile) });
+	}
+	old_main.endArray();
+
+	for(const auto &name : names)
+	{
+		QSettings from(old_org, name.first);
+		from.setFallbacksEnabled(false);
+		QSettings to(QCoreApplication::organizationName(), name.second);
+		to.setFallbacksEnabled(false);
+		if(!to.allKeys().isEmpty())
+			continue;
+		for(const QString &key : from.allKeys())
+			to.setValue(key, from.value(key));
+		to.sync();
+	}
+}
+
 int RunStream(QGuiApplication &app, const StreamSessionConnectInfo &connect_info);
 int RunMain(QGuiApplication &app, Settings *settings, bool exit_app_on_stream_exit);
 
@@ -81,8 +123,8 @@ int real_main(int argc, char *argv[])
 	qRegisterMetaType<ChiakiRegistEventType>();
 	qRegisterMetaType<ChiakiLogLevel>();
 
-	QGuiApplication::setOrganizationName("Chiaki");
-	QGuiApplication::setApplicationName("Chiaki");
+	QGuiApplication::setOrganizationName("Framelace");
+	QGuiApplication::setApplicationName("Framelace");
 	QGuiApplication::setApplicationVersion(CHIAKI_VERSION);
 	QGuiApplication::setApplicationDisplayName("Framelace");
 #if defined(Q_OS_MACOS)
@@ -106,6 +148,8 @@ int real_main(int argc, char *argv[])
 	else
 #endif
 		QGuiApplication::setDesktopFileName("chiaki-ng");
+
+	CopySettingsFromChiaki();
 
 	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
 #if defined(Q_OS_WIN)
@@ -155,9 +199,9 @@ int real_main(int argc, char *argv[])
 	QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/GeistMono-Variable.ttf"));
 
 #ifdef Q_OS_MACOS
-	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaking_macos.svg"));
+	QGuiApplication::setWindowIcon(QIcon(":/icons/framelace_macos.svg"));
 #else
-	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaking.svg"));
+	QGuiApplication::setWindowIcon(QIcon(":/icons/framelace.svg"));
 #endif
 
 	QCommandLineParser parser;

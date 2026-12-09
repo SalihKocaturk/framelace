@@ -97,7 +97,7 @@ done
 
 ./linuxdeploy-${ARCH}.AppImage \
     --appdir="${appdir}" \
-    -e "${appdir}/usr/bin/chiaki" \
+    -e "${appdir}/usr/bin/framelace" \
     -d "${appdir}/usr/share/applications/chiaking.desktop" \
     "${NSS_MODULE_ARGS[@]}" \
     --plugin qt \
@@ -121,4 +121,4 @@ for nss_module in libsoftokn3.so libfreebl3.so libfreeblpriv3.so libnssckbi.so; 
         exit 1
     fi
 done
-mv chiaki-ng-${ARCH}.AppImage chiaki-ng.AppImage
+mv Framelace-${ARCH}.AppImage framelace.AppImage

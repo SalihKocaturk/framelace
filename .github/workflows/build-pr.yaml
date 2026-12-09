@@ -193,11 +193,11 @@ jobs:
       # stale for this vcpkg baseline, so copy the real import closure found by dumpbin.
       - name: Prepare Qt deployment package
         run: |
-          $out = "${{ github.workspace }}\chiaki-ng-Win"
+          $out = "${{ github.workspace }}\framelace-Win"
           $deps = "${{ github.workspace }}\${{ env.dep_folder }}"
           $vi = "${env:VCPKG_INSTALLED_DIR}\${{ env.triplet }}"
           New-Item -ItemType Directory $out | Out-Null
-          cp build\gui\chiaki.exe $out
+          cp build\gui\framelace.exe $out
           cp build\third-party\cpp-steam-tools\cpp-steam-tools.dll $out
           cp scripts\qtwebengine_import.qml gui\src\qml\
           cp "$deps\bin\SDL3.dll" $out   # loaded at runtime by sdl2-compat, not an import
@@ -218,7 +218,7 @@ jobs:
             }
           }
           Get-ChildItem $out -Filter *.dll | ForEach-Object { echo $_.Name }
-          windeployqt.exe --no-translations --qmldir=gui\src\qml --release "$out\chiaki.exe"
+          windeployqt.exe --no-translations --qmldir=gui\src\qml --release "$out\framelace.exe"
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Package chiaki-ng
@@ -227,7 +227,7 @@ jobs:
           $CHIAKI_VERSION_MINOR = (Select-String -Path .\CMakeLists.txt -Pattern 'set\(CHIAKI_VERSION_MINOR ([0-9]+)\)') | %{$_.Matches.Groups[1].value}
           $CHIAKI_VERSION_PATCH = (Select-String -Path .\CMakeLists.txt -Pattern 'set\(CHIAKI_VERSION_PATCH ([0-9]+)\)') | %{$_.Matches.Groups[1].value}
           $RELEASE_PACKAGE_FILE = "framelace-windows-x64-portable.zip"
-          Compress-Archive chiaki-ng-Win $RELEASE_PACKAGE_FILE
+          Compress-Archive framelace-Win $RELEASE_PACKAGE_FILE
           $release_filepath = Get-ChildItem $RELEASE_PACKAGE_FILE | %{$_[0].FullName}
           echo "RELEASE_PACKAGE_PATH=$release_filepath" | Out-File -FilePath $Env:GITHUB_ENV -Encoding utf8 -Append
 
@@ -293,7 +293,7 @@ jobs:
       - name: Deploy chiaki-ng
         run: |
           rm -rf Framelace.app Framelace.dmg
-          cp -a build/gui/chiaki.app Framelace.app
+          cp -a build/gui/framelace.app Framelace.app
           cp scripts/qtwebengine_import.qml gui/src/qml/
           $(brew --prefix)/opt/qt@6/bin/macdeployqt Framelace.app -qmldir="$PWD/gui/src/qml" -libpath=$(brew --prefix)/lib
           mkdir -p Framelace.app/Contents/Resources/vulkan/icd.d
@@ -308,9 +308,9 @@ jobs:
           install_name_tool -change /usr/local/lib/libSDL3.dylib @executable_path/libSDL3.dylib Framelace.app/Contents/MacOS/libSDL2-2.0.0.dylib || true
           install_name_tool -change @rpath/libSDL3.dylib @executable_path/libSDL3.dylib Framelace.app/Contents/MacOS/libSDL2-2.0.0.dylib || true
           install_name_tool -change /opt/homebrew/lib/libSDL3.dylib @executable_path/libSDL3.dylib Framelace.app/Contents/MacOS/libSDL2-2.0.0.dylib || true
-          install_name_tool -change /usr/local/lib/libSDL2-2.0.0.dylib @executable_path/libSDL2-2.0.0.dylib Framelace.app/Contents/MacOS/chiaki || true
-          install_name_tool -change @rpath/libSDL2-2.0.0.dylib @executable_path/libSDL2-2.0.0.dylib Framelace.app/Contents/MacOS/chiaki || true
-          install_name_tool -change /opt/homebrew/lib/libSDL2-2.0.0.dylib @executable_path/libSDL2-2.0.0.dylib Framelace.app/Contents/MacOS/chiaki || true
+          install_name_tool -change /usr/local/lib/libSDL2-2.0.0.dylib @executable_path/libSDL2-2.0.0.dylib Framelace.app/Contents/MacOS/framelace || true
+          install_name_tool -change @rpath/libSDL2-2.0.0.dylib @executable_path/libSDL2-2.0.0.dylib Framelace.app/Contents/MacOS/framelace || true
+          install_name_tool -change /opt/homebrew/lib/libSDL2-2.0.0.dylib @executable_path/libSDL2-2.0.0.dylib Framelace.app/Contents/MacOS/framelace || true
           ln -s libvulkan.1.dylib Framelace.app/Contents/Frameworks/vulkan
           codesign --force --entitlements gui/entitlements.xml --deep --sign - Framelace.app
           rm -f Framelace.dmg
@@ -394,13 +394,13 @@ jobs:
             --cap-add SYS_ADMIN \
             -t docker.io/streetpea/chiaki-ng-builder:qt6.9.3 \
             /bin/bash -c "sudo -E scripts/build-appimage.sh /build/appdir"
-          cp appimage/chiaki-ng.AppImage appimage/chiaki-ng.AppImage_x86_64
+          cp appimage/framelace.AppImage appimage/framelace.AppImage_x86_64
 
       - name: Upload chiaki-ng Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: chiaki-ng.AppImage_x86_64
-          path: chiaki-ng/appimage/chiaki-ng.AppImage_x86_64
+          name: framelace.AppImage_x86_64
+          path: chiaki-ng/appimage/framelace.AppImage_x86_64
           if-no-files-found: error
           retention-days: 7
 
@@ -437,12 +437,12 @@ jobs:
             --cap-add SYS_ADMIN \
             -t docker.io/streetpea/chiaki-ng-builder:qt6.9.3 \
             /bin/bash -c "sudo -E scripts/build-appimage.sh /build/appdir"
-          cp appimage/chiaki-ng.AppImage appimage/chiaki-ng.AppImage_arm64
+          cp appimage/framelace.AppImage appimage/framelace.AppImage_arm64
 
       - name: Upload chiaki-ng Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: chiaki-ng.AppImage_arm64
-          path: chiaki-ng/appimage/chiaki-ng.AppImage_arm64
+          name: framelace.AppImage_arm64
+          path: chiaki-ng/appimage/framelace.AppImage_arm64
           if-no-files-found: error
           retention-days: 7

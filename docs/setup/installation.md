@@ -56,7 +56,7 @@ This usually means Vulkan isn't working on your system, for example because of a
 
 === "Windows"
 
-    Open `chiaki-ng (OpenGL)` from the Start menu. With the portable package, run `chiaki.exe --opengl` from a command prompt in its folder.
+    Open `Framelace (OpenGL)` from the Start menu. With the portable package, run `framelace.exe --opengl` from a command prompt in its folder.
 
 === "Linux Flatpak"
 
@@ -73,7 +73,7 @@ This usually means Vulkan isn't working on your system, for example because of a
 === "MacOS"
 
     ```
-    /Applications/chiaki-ng.app/Contents/MacOS/chiaki --opengl
+    /Applications/Framelace.app/Contents/MacOS/framelace --opengl
     ```
 
 You can switch back to Vulkan later under Settings > Video > Renderer Backend. The OpenGL renderer doesn't support HDR.

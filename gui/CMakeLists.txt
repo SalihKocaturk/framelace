@@ -61,16 +61,23 @@ set(SOURCE_FILES
 	include/systemdinhibit.h
 	src/systemdinhibit.cpp
 	)
+# Framelace release version: the in-app updater compares it with the latest GitHub release.
+set(FRAMELACE_VERSION "1.6.4")
+string(REPLACE "." ";" FRAMELACE_VERSION_PARTS "${FRAMELACE_VERSION}")
+list(GET FRAMELACE_VERSION_PARTS 0 FRAMELACE_VERSION_MAJOR)
+list(GET FRAMELACE_VERSION_PARTS 1 FRAMELACE_VERSION_MINOR)
+list(GET FRAMELACE_VERSION_PARTS 2 FRAMELACE_VERSION_PATCH)
+
 set(RESOURCE_FILES "")
 
 if(APPLE)
-	list(APPEND RESOURCE_FILES "chiaking.icns")
+	list(APPEND RESOURCE_FILES "framelace.icns")
 elseif(WIN32)
 	configure_file(
-		${CMAKE_CURRENT_SOURCE_DIR}/chiaking.rc.in
-		${CMAKE_CURRENT_SOURCE_DIR}/chiaking.rc
+		${CMAKE_CURRENT_SOURCE_DIR}/framelace.rc.in
+		${CMAKE_CURRENT_SOURCE_DIR}/framelace.rc
 		@ONLY)
-	list(APPEND RESOURCE_FILES "chiaking.rc")
+	list(APPEND RESOURCE_FILES "framelace.rc")
 endif()
 
 if(CHIAKI_ENABLE_STEAMDECK_NATIVE AND LINUX)
@@ -122,8 +129,6 @@ if(CHIAKI_ENABLE_CLI)
 endif()
 
 target_link_libraries(chiaki Qt::Core Qt::Gui Qt::GuiPrivate Qt::Concurrent Qt::Svg Qt::Qml Qt::Quick Qt::Widgets Qt::Network)
-# Framelace release version: the in-app updater compares it with the latest GitHub release.
-set(FRAMELACE_VERSION "1.6.3")
 target_compile_definitions(chiaki PRIVATE FRAMELACE_VERSION="${FRAMELACE_VERSION}")
 if (${Qt6DBus_FOUND} AND NOT WIN32)
 	target_link_libraries(chiaki Qt::DBus)
@@ -164,13 +169,14 @@ endif()
 
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fanalyzer")
 set_target_properties(chiaki PROPERTIES
+		OUTPUT_NAME framelace
 		MACOSX_BUNDLE TRUE
 		MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in"
 		MACOSX_BUNDLE_BUNDLE_NAME Framelace
-		MACOSX_BUNDLE_BUNDLE_VERSION ${CHIAKI_VERSION}
+		MACOSX_BUNDLE_BUNDLE_VERSION ${FRAMELACE_VERSION}
 		MACOSX_BUNDLE_COPYRIGHT "Framelace, a fork of chiaki-ng (AGPLv3)"
 		MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.salihkocaturk.framelace"
-		MACOSX_BUNDLE_ICON_FILE chiaking.icns
+		MACOSX_BUNDLE_ICON_FILE framelace.icns
 		RESOURCE "${RESOURCE_FILES}")
 
 install(TARGETS chiaki

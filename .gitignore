@@ -26,7 +26,7 @@ scripts/Output
 .vs
 CMakeSettings.json
 chiaki.rb
-gui/chiaking.rc
+gui/framelace.rc
 *.jks
 secret.tar
 keystore-env.sh
@@ -50,3 +50,4 @@ site/
 /sdl2-compat-*/
 /_dl/
 /chiaki-ng-Win/
+/framelace-Win/

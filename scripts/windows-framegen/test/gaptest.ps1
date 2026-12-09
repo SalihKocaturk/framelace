@@ -5,7 +5,7 @@ if (-not $env:FRAMELACE_PS5_IP) { throw 'Set FRAMELACE_PS5_IP to the PS5 address
 # chiaki_time_now_monotonic_us(), so they line up with "[takion] rx_gap ... ending at <us>".
 $env:QT_FORCE_STDERR_LOGGING = '1'
 $out = "$env:TEMP\pings.csv"
-$proc = Start-Process "$PSScriptRoot\..\..\..\chiaki-ng-Win\chiaki.exe" -RedirectStandardError "$env:TEMP\fl-gap.log" -PassThru
+$proc = Start-Process "$PSScriptRoot\..\..\..\framelace-Win\framelace.exe" -RedirectStandardError "$env:TEMP\fl-gap.log" -PassThru
 $freq = [System.Diagnostics.Stopwatch]::Frequency
 $ping = New-Object System.Net.NetworkInformation.Ping
 $rows = New-Object System.Collections.Generic.List[string]
