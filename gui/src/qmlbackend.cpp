@@ -1286,7 +1286,13 @@ bool QmlBackend::closeRequested()
         return true;
 
     bool stop = true;
-    if (session->IsConnected()) {
+    if (session->IsCaptureMode()) {
+        // No console to put to sleep: just confirm, unless nothing is shown yet
+        if (session->IsConnected()) {
+            stop = false;
+            emit sessionStopDialogRequested();
+        }
+    } else if (session->IsConnected()) {
         switch (settings->GetDisconnectAction()) {
         case DisconnectAction::Ask:
             stop = false;

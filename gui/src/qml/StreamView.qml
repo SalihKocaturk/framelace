@@ -13,6 +13,8 @@ Item {
 
     readonly property var hostWindow: view.Window.window
     property bool sessionError: false
+    // Capture card session: no console to put to sleep, so the stop dialog asks Quit / Cancel
+    readonly property bool captureSession: Chiaki.session ? Chiaki.session.captureMode : false
     property bool sessionLoading: true
     property list<Item> restoreFocusItems
     readonly property bool useSeparateMenuWindow: Chiaki.window.runtimeRendererBackend === 1
@@ -984,7 +986,7 @@ Item {
             Label {
                 Layout.topMargin: 10
                 Layout.alignment: Qt.AlignCenter
-                text: qsTr("Do you want the Console to go into sleep mode?")
+                text: view.captureSession ? qsTr("Stop showing the capture card?") : qsTr("Do you want the Console to go into sleep mode?")
                 font.pixelSize: 20
             }
 
@@ -998,7 +1000,7 @@ Item {
                     Layout.preferredWidth: 200
                     Layout.minimumHeight: 80
                     Layout.maximumHeight: 80
-                    text: qsTr("Sleep")
+                    text: view.captureSession ? qsTr("Quit") : qsTr("Sleep")
                     font.pixelSize: 24
                     Material.roundedScale: Material.SmallScale
                     Material.background: activeFocus ? parent.Material.accent : undefined
@@ -1007,7 +1009,7 @@ Item {
                     Keys.onEscapePressed: sessionStopDialog.close()
                     onVisibleChanged: if (visible) view.grabInput(sleepButton)
                     onClicked: {
-                        sessionStopDialog.closeAction = 1;
+                        sessionStopDialog.closeAction = view.captureSession ? 2 : 1;
                         sessionStopDialog.close();
                     }
                 }
@@ -1017,7 +1019,7 @@ Item {
                     Layout.preferredWidth: 200
                     Layout.minimumHeight: 80
                     Layout.maximumHeight: 80
-                    text: qsTr("No")
+                    text: view.captureSession ? qsTr("Cancel") : qsTr("No")
                     font.pixelSize: 24
                     Material.roundedScale: Material.SmallScale
                     Material.background: activeFocus ? parent.Material.accent : undefined
@@ -1025,7 +1027,7 @@ Item {
                     Keys.onReturnPressed: clicked()
                     Keys.onEscapePressed: sessionStopDialog.close()
                     onClicked: {
-                        sessionStopDialog.closeAction = 2;
+                        sessionStopDialog.closeAction = view.captureSession ? 0 : 2;
                         sessionStopDialog.close();
                     }
                 }
@@ -1083,7 +1085,7 @@ Item {
             Label {
                 Layout.topMargin: 10
                 Layout.alignment: Qt.AlignCenter
-                text: qsTr("Do you want the Console to go into sleep mode?")
+                text: view.captureSession ? qsTr("Stop showing the capture card?") : qsTr("Do you want the Console to go into sleep mode?")
                 font.pixelSize: 20
             }
 
@@ -1097,7 +1099,7 @@ Item {
                     Layout.preferredWidth: 200
                     Layout.minimumHeight: 80
                     Layout.maximumHeight: 80
-                    text: qsTr("Sleep")
+                    text: view.captureSession ? qsTr("Quit") : qsTr("Sleep")
                     font.pixelSize: 24
                     Material.roundedScale: Material.SmallScale
                     Material.background: activeFocus ? parent.Material.accent : undefined
@@ -1105,7 +1107,7 @@ Item {
                     Keys.onReturnPressed: clicked()
                     Keys.onEscapePressed: separateSessionStopWindow.visible = false
                     onClicked: {
-                        separateSessionStopWindow.closeAction = 1;
+                        separateSessionStopWindow.closeAction = view.captureSession ? 2 : 1;
                         separateSessionStopWindow.visible = false;
                     }
                 }
@@ -1115,7 +1117,7 @@ Item {
                     Layout.preferredWidth: 200
                     Layout.minimumHeight: 80
                     Layout.maximumHeight: 80
-                    text: qsTr("No")
+                    text: view.captureSession ? qsTr("Cancel") : qsTr("No")
                     font.pixelSize: 24
                     Material.roundedScale: Material.SmallScale
                     Material.background: activeFocus ? parent.Material.accent : undefined
@@ -1123,7 +1125,7 @@ Item {
                     Keys.onReturnPressed: clicked()
                     Keys.onEscapePressed: separateSessionStopWindow.visible = false
                     onClicked: {
-                        separateSessionStopWindow.closeAction = 2;
+                        separateSessionStopWindow.closeAction = view.captureSession ? 0 : 2;
                         separateSessionStopWindow.visible = false;
                     }
                 }

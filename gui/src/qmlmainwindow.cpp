@@ -8902,6 +8902,13 @@ bool QmlMainWindow::handleShortcut(QKeyEvent *event)
         }
     }
 
+    // Capture card mode sends no keys to a console, so Esc asks to stop
+    if (session && session->IsCaptureMode() && event->key() == Qt::Key_Escape
+        && !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+        close();
+        return true;
+    }
+
     if (!event->modifiers().testFlag(Qt::ControlModifier))
         return false;
 
