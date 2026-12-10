@@ -21,6 +21,7 @@ class FrameGenLaunch : public QObject
     Q_PROPERTY(bool frameGenEnabled READ frameGenEnabled WRITE setFrameGenEnabled NOTIFY changed)
     Q_PROPERTY(int quality READ quality WRITE setQuality NOTIFY changed)
     Q_PROPERTY(int bufferMs READ bufferMs WRITE setBufferMs NOTIFY changed)
+    Q_PROPERTY(int targetFps READ targetFps CONSTANT)
 
 public:
     // Shows the window and blocks until Continue (or the window is closed).
@@ -38,6 +39,7 @@ public:
     int quality() const { return qual; }
     void setQuality(int v);
     int bufferMs() const { return buffer_ms; }
+    int targetFps() const { return target_fps; }
     void setBufferMs(int v);
 
     Q_INVOKABLE void accept();
@@ -54,6 +56,7 @@ private:
     bool enabled = true;
     int qual = 0;
     int buffer_ms = 0;
+    int target_fps = 60;
     QEventLoop *loop = nullptr;
 };
 

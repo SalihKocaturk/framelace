@@ -164,7 +164,7 @@ Window {
                     width: parent.width; height: 52
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { text: "30 → 60 fps"; color: win.ink; font.pixelSize: 14; font.weight: Font.DemiBold }
+                        Text { text: "30 → " + launch.targetFps + " fps"; color: win.ink; font.pixelSize: 14; font.weight: Font.DemiBold }
                         Text { text: win.t("frames"); color: win.mute; font.pixelSize: 12 }
                     }
                     Rectangle {

@@ -121,6 +121,7 @@ void FrameGenLaunch::run(Settings *settings)
     launch.enabled = settings->GetFrameGenEnabled() && settings->GetDirectFrameMapping();
     launch.qual = settings->GetFrameGenQuality();
     launch.buffer_ms = settings->GetFrameGenBufferMs();
+    launch.target_fps = settings->GetFrameGenMultiplier() == 4 ? 120 : 60;
 
     // Closing this window must not count as "last window closed" (which would
     // queue an app quit that fires once the main window's event loop starts).

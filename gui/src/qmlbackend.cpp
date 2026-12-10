@@ -1,4 +1,5 @@
 #include "qmlbackend.h"
+#include "capturesource.h"
 #include "qmlsettings.h"
 #include "qmlmainwindow.h"
 #include "streamsession.h"
@@ -980,6 +981,12 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
     }
 
     session_info = connect_info;
+    if (!session_info.capture_device.isEmpty()) {
+        // After repeats are dropped a 60 Hz signal from a 30 fps game is 30 fps;
+        // without frame generation every frame is shown as it comes
+        session_info.capture_dedupe = window->frameGenAvailable();
+        session_info.video_profile.max_fps = session_info.capture_dedupe ? 30 : 60;
+    }
     // Frame generation turns 30 fps into 60: ask the console for 30 fps so a
     // 60 fps setting does not clash with it (the stored setting is unchanged;
     // the bitrate stays, so each frame gets more bits).
@@ -1140,12 +1147,14 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
 
     connect(session, &StreamSession::FfmpegFrameAvailable, frame_thread->parent(), [this, use_opengl_renderer]() {
         ChiakiFfmpegDecoder *decoder = session->GetFfmpegDecoder();
-        if (!decoder) {
+        if (!decoder && !session->IsCaptureMode()) {
             qCCritical(chiakiGui) << "Session has no FFmpeg decoder";
             return;
         }
         int32_t frames_lost;
-        ChiakiFfmpegFrame frame = chiaki_ffmpeg_decoder_pull_frame(decoder, &frames_lost);
+        ChiakiFfmpegFrame frame = session->IsCaptureMode()
+            ? session->PullCaptureFrame(&frames_lost)
+            : chiaki_ffmpeg_decoder_pull_frame(decoder, &frames_lost);
         if (!frame.frame)
             return;
         logDecoderDeliveryStats(static_cast<qint64>(chiaki_time_now_monotonic_us()), frames_lost, frame.recovered);
@@ -1277,7 +1286,13 @@ bool QmlBackend::closeRequested()
         return true;
 
     bool stop = true;
-    if (session->IsConnected()) {
+    if (session->IsCaptureMode()) {
+        // No console to put to sleep: just confirm, unless nothing is shown yet
+        if (session->IsConnected()) {
+            stop = false;
+            emit sessionStopDialogRequested();
+        }
+    } else if (session->IsConnected()) {
         switch (settings->GetDisconnectAction()) {
         case DisconnectAction::Ask:
             stop = false;
@@ -1547,6 +1562,90 @@ void QmlBackend::setWebEngineHints(QQuickWebEngineProfile *profile)
     profile->setUrlRequestInterceptor(request_interceptor);
 }
 #endif
+
+QVariantList QmlBackend::captureDevices() const
+{
+    QVariantList list;
+    for (const CaptureDeviceInfo &device : CaptureSource::Devices()) {
+        QVariantMap m;
+        m["id"] = device.id;
+        m["name"] = device.name;
+        list.append(m);
+    }
+    return list;
+}
+
+bool QmlBackend::captureSupported() const
+{
+    return CaptureSource::Supported();
+}
+
+QVariantList QmlBackend::captureAudioDevices() const
+{
+    QVariantList list;
+    for (const CaptureDeviceInfo &device : CaptureSource::AudioDevices()) {
+        QVariantMap m;
+        m["id"] = device.id;
+        m["name"] = device.name;
+        list.append(m);
+    }
+    return list;
+}
+
+QString QmlBackend::captureAudioDevice() const
+{
+    return settings->GetCaptureAudioDevice();
+}
+
+void QmlBackend::setCaptureAudioDevice(const QString &device_id)
+{
+    settings->SetCaptureAudioDevice(device_id);
+}
+
+void QmlBackend::connectToCaptureDevice(const QString &device_id, const QString &device_name)
+{
+    if (session) {
+        qCWarning(chiakiGui) << "Another session is already active";
+        return;
+    }
+    window->setWindowAdjustable(false);
+
+    bool fullscreen = false, zoom = false, stretch = false;
+    switch (settings->GetWindowType()) {
+    case WindowType::Fullscreen:
+        fullscreen = true;
+        break;
+    case WindowType::Zoom:
+        zoom = true;
+        break;
+    case WindowType::Stretch:
+        stretch = true;
+        break;
+    default:
+        break;
+    }
+    emit windowTypeUpdated(settings->GetWindowType());
+
+    resume_session = false;
+    wakeup_nickname.clear();
+    StreamSessionConnectInfo info(
+            settings,
+            CHIAKI_TARGET_PS5_1,
+            device_name,
+            QString(),
+            QByteArray(),
+            QByteArray(),
+            QString(),
+            QString(),
+            false,
+            fullscreen,
+            zoom,
+            stretch);
+    info.capture_device = device_id;
+    info.capture_audio_device = settings->GetCaptureAudioDevice();
+    qCInfo(chiakiGui) << "Starting capture card session:" << device_name;
+    createSession(info);
+}
 
 void QmlBackend::connectToHost(int index, QString nickname)
 {

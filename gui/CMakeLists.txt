@@ -63,7 +63,7 @@ set(SOURCE_FILES
 	src/systemdinhibit.cpp
 	)
 # Framelace release version: the in-app updater compares it with the latest GitHub release.
-set(FRAMELACE_VERSION "1.6.5")
+set(FRAMELACE_VERSION "1.7.0")
 string(REPLACE "." ";" FRAMELACE_VERSION_PARTS "${FRAMELACE_VERSION}")
 list(GET FRAMELACE_VERSION_PARTS 0 FRAMELACE_VERSION_MAJOR)
 list(GET FRAMELACE_VERSION_PARTS 1 FRAMELACE_VERSION_MINOR)
@@ -92,6 +92,8 @@ if(APPLE)
 	list(APPEND SOURCE_FILES
 		include/macMicPermission.h
 		src/macMicPermission.m
+		include/capturesource.h
+		src/capturesource_mac.mm
 		include/macWakeSleep.h
 		src/macWakeSleep.cpp
 		include/macDisplayRate.h
@@ -107,6 +109,28 @@ elseif(WIN32)
 		src/winVsync.cpp
 		include/winDisplayRate.h
 		src/winDisplayRate.cpp
+	)
+endif()
+# Capture card input: AVFoundation on macOS (above), FFmpeg's DirectShow input
+# on Windows, none elsewhere yet
+set(FRAMELACE_CAPTURE_FFMPEG OFF)
+if(WIN32)
+	# The top-level find_package(FFMPEG) already looked for every component
+	if(TARGET FFMPEG::avdevice AND TARGET FFMPEG::swscale AND TARGET FFMPEG::swresample)
+		set(FRAMELACE_CAPTURE_FFMPEG ON)
+	else()
+		message(WARNING "FFmpeg avdevice/swscale/swresample not found: capture card input disabled")
+	endif()
+endif()
+if(FRAMELACE_CAPTURE_FFMPEG)
+	list(APPEND SOURCE_FILES
+		include/capturesource.h
+		src/capturesource_ffmpeg.cpp
+	)
+elseif(NOT APPLE)
+	list(APPEND SOURCE_FILES
+		include/capturesource.h
+		src/capturesource_stub.cpp
 	)
 endif()
 
@@ -164,8 +188,12 @@ endif()
 if(NOT CHIAKI_ENABLE_FFMPEG_DECODER)
 	message(FATAL_ERROR "Chiaki GUI requires CHIAKI_ENABLE_FFMPEG_DECODER=ON")
 endif()
+if(FRAMELACE_CAPTURE_FFMPEG)
+	target_link_libraries(chiaki FFMPEG::avdevice FFMPEG::swscale FFMPEG::swresample)
+endif()
 if(APPLE)
-	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit" "-framework CoreGraphics" "-framework CoreVideo")
+	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit" "-framework CoreGraphics" "-framework CoreVideo" "-framework CoreMedia")
+	set_source_files_properties(src/capturesource_mac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 endif()
 
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fanalyzer")

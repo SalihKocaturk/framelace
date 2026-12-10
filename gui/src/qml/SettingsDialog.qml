@@ -1120,7 +1120,7 @@ DialogView {
                                 Qt.quit();
                         }
                         ToolTip.visible: hovered
-                        ToolTip.text: qsTr("Doubles a 30 fps stream to 60 fps with optical flow interpolation (NVIDIA RTX engine, compute shader on other GPUs and Macs). Needs Vulkan and Direct Mapping. Restarts the application.")
+                        ToolTip.text: qsTr("Turns a 30 fps stream into 60 or 120 fps with optical flow interpolation (NVIDIA RTX engine, compute shader on other GPUs and Macs). Needs Vulkan and Direct Mapping. Restarts the application.")
                     }
 
                     Label {
@@ -1163,7 +1163,7 @@ DialogView {
                         Layout.preferredWidth: 400
                         visible: Qt.platform.os === "windows"
                         enabled: frameGenCheck.enabled && Chiaki.settings.frameGenEnabled
-                        model: [qsTr("60 fps (2x)"), qsTr("120 fps (4x, needs a 120 or 240 Hz display)")]
+                        model: [qsTr("60 fps (2x)"), qsTr("120 fps (4x)")]
                         currentIndex: Math.max(0, values.indexOf(Chiaki.settings.frameGenMultiplier))
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("4x shows three generated frames between two stream frames (30 to 120 fps). Turn VSync on for even pacing. Restarts the application.")
