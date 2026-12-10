@@ -264,6 +264,8 @@ class StreamSession : public QObject
 		// Touched only on the capture thread
 		QByteArray capture_prev_sig;
 		double capture_unique_diff = 4.0;
+		double capture_repeat_noise = 0.15;
+		bool capture_last_was_repeat = false;
 		double capture_last_pts = -1;
 		double capture_interval = 1.0 / 30;
 		double capture_stats_start = -1;

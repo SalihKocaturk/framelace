@@ -4,11 +4,11 @@
 // system memory, the same shape the Remote Play decoder hands to the renderer.
 // Compiled with ARC.
 
-#include "capturesource.h"
-
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+
+#include "capturesource.h"
 
 #include <QObject>
 
@@ -16,9 +16,13 @@
 #include <memory>
 #include <mutex>
 
+// FFmpeg's enum AVMediaType clashes with AVFoundation's AVMediaType in C++
+#define AVMediaType FFmpegAVMediaType
 extern "C" {
+#include <libavutil/frame.h>
 #include <libavutil/pixfmt.h>
 }
+#undef AVMediaType
 
 struct CaptureCallbacks
 {
@@ -128,7 +132,7 @@ static AVFrame *FrameFromPixelBuffer(CVPixelBufferRef pb)
 	if(!frame)
 		return;
 	const CMTime t = CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
-	double pts = CMTIME_IS_NUMERIC(t) ? CMTimeGetSeconds(t) : CACurrentMediaTime();
+	double pts = CMTimeGetSeconds(CMTIME_IS_NUMERIC(t) ? t : CMClockGetTime(CMClockGetHostTimeClock()));
 	cb(frame, pts);
 }
 @end
@@ -256,8 +260,6 @@ bool CaptureSource::Impl::Configure(AVCaptureDevice *device, QString *error)
 
 	session = [[AVCaptureSession alloc] init];
 	[session beginConfiguration];
-	// Keep the device's own format; the input preset would scale it
-	session.sessionPreset = AVCaptureSessionPresetInputPriority;
 	if(![session canAddInput:input])
 	{
 		[session commitConfiguration];

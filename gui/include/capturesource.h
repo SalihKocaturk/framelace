@@ -8,9 +8,7 @@
 
 #include <functional>
 
-extern "C" {
-#include <libavutil/frame.h>
-}
+struct AVFrame;
 
 // A video input on this computer (an HDMI capture card, or a virtual camera
 // such as OBS's for testing) used as the picture source instead of Remote Play.

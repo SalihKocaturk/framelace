@@ -3065,10 +3065,19 @@ bool StreamSession::CaptureFrameIsRepeat(const AVFrame *frame)
 		total += std::abs(static_cast<int>(static_cast<uint8_t>(sig[i])) - static_cast<int>(static_cast<uint8_t>(capture_prev_sig[i])));
 	const double diff = static_cast<double>(total) / sig.size();
 	capture_prev_sig = sig;
-	// Relative to how much new frames usually differ, so slow pans still count as new
-	const bool repeat = diff < 0.4 || (diff < 3.0 && diff < 0.25 * capture_unique_diff);
-	if(!repeat)
+	// Below the noise level the card adds to repeats it is a repeat. On a 60 Hz
+	// signal repeats and new frames alternate: right after a new frame a small
+	// change (relative to how much new frames usually differ) is still a repeat,
+	// but right after a repeat only noise is, so slow pans are not dropped.
+	const double noise_floor = std::clamp(3.0 * capture_repeat_noise, 0.3, 1.5);
+	bool repeat = diff < noise_floor;
+	if(!repeat && !capture_last_was_repeat)
+		repeat = diff < 3.0 && diff < 0.25 * capture_unique_diff;
+	if(repeat)
+		capture_repeat_noise = 0.9 * capture_repeat_noise + 0.1 * diff;
+	else
 		capture_unique_diff = 0.9 * capture_unique_diff + 0.1 * diff;
+	capture_last_was_repeat = repeat;
 	return repeat;
 }
 
