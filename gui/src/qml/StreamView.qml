@@ -227,7 +227,7 @@ Item {
                     const menu = qsTr("Press %1 for the stream menu").arg(Chiaki.controllers.length ? Chiaki.settings.stringForStreamMenuShortcut() : "Ctrl+O");
                     let lines = [];
                     if (Chiaki.settings.frameGenEnabled)
-                        lines.push(qsTr("Frame generation on, 30 → 60 fps"));
+                        lines.push(qsTr("Frame generation on, 30 → %1 fps").arg(Chiaki.settings.frameGenMultiplier === 4 ? 120 : 60));
                     if (Chiaki.settings.audioVideoDisabled == 0x01)
                         lines.push(qsTr("Audio is off in Settings"));
                     lines.push(menu);

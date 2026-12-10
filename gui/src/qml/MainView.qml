@@ -693,7 +693,7 @@ Pane {
                 SetupTile {
                     label: qsTr("Frame generation")
                     value: (Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping && Chiaki.settings.rendererBackend == 0) ? qsTr("On") : qsTr("Off")
-                    detail: (Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping && Chiaki.settings.rendererBackend == 0) ? qsTr("30 → 60 fps") : qsTr("console frame rate")
+                    detail: (Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping && Chiaki.settings.rendererBackend == 0) ? qsTr("30 → %1 fps").arg(Chiaki.settings.frameGenMultiplier === 4 ? 120 : 60) : qsTr("console frame rate")
                     accentValue: Chiaki.settings.frameGenEnabled && Chiaki.settings.directFrameMapping && Chiaki.settings.rendererBackend == 0
                 }
                 SetupTile {
