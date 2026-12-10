@@ -386,6 +386,39 @@ Pane {
                     }
                 }
                 FlButton {
+                    id: captureButton
+                    Layout.alignment: Qt.AlignBottom
+                    visible: Chiaki.captureSupported()
+                    text: qsTr("Capture card")
+                    iconName: "capture"
+                    onClicked: {
+                        captureMenu.devices = Chiaki.captureDevices();
+                        captureMenu.popup(captureButton, 0, captureButton.height + 6);
+                    }
+
+                    // The video inputs on this computer; picking one streams it with
+                    // frame generation instead of Remote Play
+                    Menu {
+                        id: captureMenu
+                        property var devices: []
+                        Instantiator {
+                            model: captureMenu.devices
+                            delegate: MenuItem {
+                                text: modelData.name
+                                onTriggered: Chiaki.connectToCaptureDevice(modelData.id, modelData.name)
+                            }
+                            onObjectAdded: (index, object) => captureMenu.insertItem(index, object)
+                            onObjectRemoved: (index, object) => captureMenu.removeItem(object)
+                        }
+                        MenuItem {
+                            visible: captureMenu.devices.length === 0
+                            height: visible ? implicitHeight : 0
+                            enabled: false
+                            text: qsTr("No capture card found")
+                        }
+                    }
+                }
+                FlButton {
                     Layout.alignment: Qt.AlignBottom
                     text: qsTr("Add console")
                     iconName: "plus"

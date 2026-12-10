@@ -31,6 +31,7 @@
 #include "sessionlog.h"
 #include "controllermanager.h"
 #include "settings.h"
+#include "capturesource.h"
 
 #include <QObject>
 #include <QImage>
@@ -123,6 +124,11 @@ class SdeckHapticsWorker;
 		uint dpad_touch_shortcut2;
 		uint dpad_touch_shortcut3;
 		uint dpad_touch_shortcut4;
+		// Set for capture card mode: the picture comes from this video input on the
+		// computer instead of Remote Play, and nothing is sent to a console.
+		QString capture_device;
+		// Drop the repeated frames a 60 Hz signal carries for a 30 fps game
+		bool capture_dedupe = false;
 
 	StreamSessionConnectInfo() {}
 	StreamSessionConnectInfo(
@@ -245,6 +251,29 @@ class StreamSession : public QObject
 
 		ChiakiFfmpegDecoder *ffmpeg_decoder;
 		void TriggerFfmpegFrameAvailable();
+
+		// Capture card mode (connect_info.capture_device set)
+		bool capture_mode = false;
+		bool capture_dedupe = false;
+		QString capture_device_id;
+		CaptureSource *capture = nullptr;
+		QMutex capture_mutex;
+		AVFrame *capture_frame = nullptr;
+		double capture_frame_pts = 0;
+		double capture_frame_duration = 0;
+		// Touched only on the capture thread
+		QByteArray capture_prev_sig;
+		double capture_unique_diff = 4.0;
+		double capture_last_pts = -1;
+		double capture_interval = 1.0 / 30;
+		double capture_stats_start = -1;
+		int capture_stats_in = 0;
+		int capture_stats_unique = 0;
+		int capture_stats_replaced = 0;
+		QAtomicInteger<int> capture_got_frame{0};
+		void InitCaptureMode(const StreamSessionConnectInfo &connect_info);
+		void OnCaptureFrame(AVFrame *frame, double pts);
+		bool CaptureFrameIsRepeat(const AVFrame *frame);
 #if CHIAKI_LIB_ENABLE_PI_DECODER
 		ChiakiPiDecoder *pi_decoder;
 #endif
@@ -337,6 +366,9 @@ class StreamSession : public QObject
 		~StreamSession();
 
 		bool IsConnected()	{ return connected; }
+		bool IsCaptureMode() const	{ return capture_mode; }
+		// Capture card mode: the newest frame not yet taken, or no frame
+		ChiakiFfmpegFrame PullCaptureFrame(int32_t *frames_lost);
 		bool IsConnecting()	{ return connect_timer.isValid(); }
 
 		void Start();

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+
+// Capture card input is macOS only for now; other platforms list no devices.
+
+#include "capturesource.h"
+
+#include <QObject>
+
+struct CaptureSource::Impl {};
+
+bool CaptureSource::Supported() { return false; }
+QList<CaptureDeviceInfo> CaptureSource::Devices() { return {}; }
+
+CaptureSource::CaptureSource() : impl(nullptr) {}
+CaptureSource::~CaptureSource() {}
+
+bool CaptureSource::Start(const QString &, FrameCallback, ErrorCallback, QString *error)
+{
+	if(error)
+		*error = QObject::tr("Capture cards are not supported on this platform yet.");
+	return false;
+}
+
+void CaptureSource::Stop() {}
+QString CaptureSource::DeviceName() const { return QString(); }
+QString CaptureSource::ModeDescription() const { return QString(); }

@@ -17,6 +17,7 @@
 #include <atomic>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include <cstring>
 
@@ -412,6 +413,11 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	player_index = 0;
 	memset(led_color, 0, sizeof(led_color));
 	packet_loss_max = connect_info.packet_loss_max;
+	if(!connect_info.capture_device.isEmpty())
+	{
+		InitCaptureMode(connect_info);
+		return;
+	}
 	ChiakiErrorCode err;
 #if CHIAKI_LIB_ENABLE_PI_DECODER
 	if(connect_info.decoder == Decoder::Pi)
@@ -721,6 +727,20 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 
 StreamSession::~StreamSession()
 {
+	if(capture_mode)
+	{
+		// Stop first: it waits for a frame being handled, so no callback runs after this
+		if(capture)
+		{
+			capture->Stop();
+			delete capture;
+			capture = nullptr;
+		}
+		QMutexLocker locker(&capture_mutex);
+		av_frame_free(&capture_frame);
+		log.PrepareShutdown();
+		return;
+	}
 	mic_active.storeRelaxed(false);
 	StopAudioOutDrainThread();
 	if(audio_out)
@@ -830,6 +850,27 @@ void StreamSession::Start()
 {
 	if(!connect_timer.isValid())
 		connect_timer.start();
+	if(capture_mode)
+	{
+		QString error;
+		const bool started = capture->Start(capture_device_id,
+			[this](AVFrame *frame, double pts) { OnCaptureFrame(frame, pts); },
+			[this](const QString &message) {
+				QMetaObject::invokeMethod(this, [this, message]() {
+					CHIAKI_LOGE(GetChiakiLog(), "Capture: %s", message.toUtf8().constData());
+					emit SessionQuit(CHIAKI_QUIT_REASON_NONE, message);
+				}, Qt::QueuedConnection);
+			},
+			&error);
+		if(!started)
+			throw ChiakiException(error);
+		CHIAKI_LOGI(GetChiakiLog(), "Capture: %s, %s, repeated frames %s",
+			capture->DeviceName().toUtf8().constData(),
+			capture->ModeDescription().toUtf8().constData(),
+			capture_dedupe ? "dropped (frame generation)" : "kept");
+		session_started = true;
+		return;
+	}
 	ChiakiErrorCode err = chiaki_session_start(&session);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
@@ -840,17 +881,35 @@ void StreamSession::Start()
 
 void StreamSession::Stop()
 {
+	if(capture_mode)
+	{
+		if(capture)
+			capture->Stop();
+		// Nothing else ends a capture session: report it as Remote Play's quit does
+		QMetaObject::invokeMethod(this, [this]() {
+			emit SessionQuit(CHIAKI_QUIT_REASON_STOPPED, QString());
+		}, Qt::QueuedConnection);
+		return;
+	}
 	mic_active.storeRelaxed(false);
 	chiaki_session_stop(&session);
 }
 
 void StreamSession::GoToBed()
 {
+	if(capture_mode)
+	{
+		Stop();
+		return;
+	}
 	chiaki_session_goto_bed(&session);
 }
 
 void StreamSession::ToggleMute()
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	if(!allow_unmute)
 		return;
 	if(!mic_connected)
@@ -897,17 +956,26 @@ void StreamSession::ToggleMute()
 
 void StreamSession::SetLoginPIN(const QString &pin)
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	QByteArray data = pin.toUtf8();
 	chiaki_session_set_login_pin(&session, (const uint8_t *)data.constData(), data.size());
 }
 
 void StreamSession::GoHome()
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	chiaki_session_go_home(&session);
 }
 
 void StreamSession::HandleMousePressEvent(QMouseEvent *event)
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	if(!mouse_touch_enabled)
 		return;
 	// left button for touchpad gestures, others => touchpad click
@@ -918,6 +986,9 @@ void StreamSession::HandleMousePressEvent(QMouseEvent *event)
 
 void StreamSession::HandleMouseReleaseEvent(QMouseEvent *event)
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	if(!mouse_touch_enabled)
 		return;
 	// left button => end of touchpad gesture
@@ -935,6 +1006,9 @@ void StreamSession::HandleMouseReleaseEvent(QMouseEvent *event)
 
 void StreamSession::HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal height)
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	if(!mouse_touch_enabled)
 		return;
 	// left button with move => touchpad gesture, otherwise ignore
@@ -955,6 +1029,9 @@ void StreamSession::HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal 
 
 void StreamSession::HandleKeyboardEvent(QKeyEvent *event)
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	if(!keyboard_controller_enabled)
 		return;
 	if(key_map.contains(Qt::Key(event->key())) == false)
@@ -1011,6 +1088,9 @@ void StreamSession::HandleKeyboardEvent(QKeyEvent *event)
 
 void StreamSession::HandleTouchEvent(QTouchEvent *event, qreal width, qreal height)
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	//unset touchpad (we will set it if user touches edge of screen)
 	touch_state.buttons &= ~CHIAKI_CONTROLLER_BUTTON_TOUCHPAD;
 
@@ -1076,6 +1156,9 @@ void StreamSession::HandleTouchEvent(QTouchEvent *event, qreal width, qreal heig
 
 void StreamSession::HandleDpadTouchEvent(ChiakiControllerState *state, bool placeholder)
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	ChiakiControllerState placeholder_touch_state;
 	if(!placeholder)
 		dpad_touch_timer->start();
@@ -1167,6 +1250,9 @@ void StreamSession::HandleDpadTouchEvent(ChiakiControllerState *state, bool plac
 
 void StreamSession::UpdateGamepads()
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 #if CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
 	for(auto controller_id : controllers.keys())
 	{
@@ -1274,6 +1360,9 @@ void StreamSession::RetryHaptics(quint64 generation)
 
 void StreamSession::DpadSendFeedbackState()
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	ChiakiControllerState state;
 	chiaki_controller_state_set_idle(&state);
 
@@ -1330,6 +1419,9 @@ void StreamSession::DpadSendFeedbackState()
 
 void StreamSession::SendFeedbackState()
 {
+	// Capture card mode: the controller is plugged into the console
+	if(capture_mode)
+		return;
 	ChiakiControllerState state;
 	chiaki_controller_state_set_idle(&state);
 
@@ -2810,6 +2902,8 @@ ChiakiErrorCode StreamSession::ConnectPsnConnection(QString duid, bool ps5)
 
 void StreamSession::CancelPsnConnection(bool stop_thread)
 {
+	if(capture_mode)
+		return;
 	chiaki_holepunch_main_thread_cancel(holepunch_session, stop_thread);
 }
 
@@ -2825,6 +2919,8 @@ void StreamSession::TriggerFfmpegFrameAvailable()
 
 bool StreamSession::RequestIDR()
 {
+	if(capture_mode)
+		return false;
 	ChiakiErrorCode err = chiaki_session_request_idr(&session);
 	if(err == CHIAKI_ERR_SUCCESS)
 	{
@@ -2923,4 +3019,130 @@ static void FfmpegFrameCb(ChiakiFfmpegDecoder *decoder, void *user)
 {
 	auto session = reinterpret_cast<StreamSession *>(user);
 	StreamSessionPrivate::TriggerFfmpegFrameAvailable(session);
+}
+
+// ---- Capture card mode ----------------------------------------------------
+// The picture comes from a video input on this computer (an HDMI capture card)
+// instead of Remote Play. The console's controller is plugged into the console,
+// so no input is sent anywhere, and the card's sound is played by the capture
+// source itself.
+
+void StreamSession::InitCaptureMode(const StreamSessionConnectInfo &connect_info)
+{
+	capture_mode = true;
+	capture_dedupe = connect_info.capture_dedupe;
+	capture_device_id = connect_info.capture_device;
+	host = connect_info.host;
+	audio_volume = connect_info.audio_volume;
+	key_map = connect_info.key_map;
+	capture = new CaptureSource();
+}
+
+// A 60 Hz signal carrying a 30 fps game repeats every frame. Compare a grid of
+// luma samples with the last frame: a repeat differs only by noise (a little
+// more on cards that compress over USB), a new frame by much more.
+bool StreamSession::CaptureFrameIsRepeat(const AVFrame *frame)
+{
+	constexpr int GRID_W = 64;
+	constexpr int GRID_H = 36;
+	QByteArray sig(GRID_W * GRID_H, Qt::Uninitialized);
+	const uint8_t *luma = frame->data[0];
+	const int stride = frame->linesize[0];
+	for(int gy = 0; gy < GRID_H; gy++)
+	{
+		const int y = (2 * gy + 1) * frame->height / (2 * GRID_H);
+		const uint8_t *row = luma + static_cast<ptrdiff_t>(y) * stride;
+		for(int gx = 0; gx < GRID_W; gx++)
+			sig[gy * GRID_W + gx] = static_cast<char>(row[(2 * gx + 1) * frame->width / (2 * GRID_W)]);
+	}
+	if(capture_prev_sig.size() != sig.size())
+	{
+		capture_prev_sig = sig;
+		return false;
+	}
+	long total = 0;
+	for(int i = 0; i < sig.size(); i++)
+		total += std::abs(static_cast<int>(static_cast<uint8_t>(sig[i])) - static_cast<int>(static_cast<uint8_t>(capture_prev_sig[i])));
+	const double diff = static_cast<double>(total) / sig.size();
+	capture_prev_sig = sig;
+	// Relative to how much new frames usually differ, so slow pans still count as new
+	const bool repeat = diff < 0.4 || (diff < 3.0 && diff < 0.25 * capture_unique_diff);
+	if(!repeat)
+		capture_unique_diff = 0.9 * capture_unique_diff + 0.1 * diff;
+	return repeat;
+}
+
+void StreamSession::OnCaptureFrame(AVFrame *frame, double pts)
+{
+	capture_stats_in++;
+	if(capture_stats_start < 0)
+		capture_stats_start = pts;
+
+	if(capture_dedupe && CaptureFrameIsRepeat(frame))
+	{
+		// A still picture repeats forever; still pass one now and then so the
+		// screen does not count as stalled
+		if(capture_last_pts < 0 || pts - capture_last_pts < 0.1)
+		{
+			av_frame_free(&frame);
+			return;
+		}
+	}
+	capture_stats_unique++;
+
+	if(capture_last_pts >= 0)
+	{
+		const double interval = std::clamp(pts - capture_last_pts, 1.0 / 120, 1.0 / 15);
+		capture_interval = 0.9 * capture_interval + 0.1 * interval;
+	}
+	capture_last_pts = pts;
+	frame->pts = static_cast<int64_t>(pts * 1000000.0);
+	frame->duration = static_cast<int64_t>(capture_interval * 1000000.0);
+
+	{
+		QMutexLocker locker(&capture_mutex);
+		if(capture_frame)
+		{
+			av_frame_free(&capture_frame);
+			capture_stats_replaced++;
+		}
+		capture_frame = frame;
+		capture_frame_pts = pts;
+		capture_frame_duration = capture_interval;
+	}
+
+	if(capture_got_frame.testAndSetRelaxed(0, 1))
+	{
+		QMetaObject::invokeMethod(this, [this]() {
+			connected = true;
+			emit ConnectedChanged();
+		}, Qt::QueuedConnection);
+	}
+
+	if(pts - capture_stats_start >= 10.0)
+	{
+		const double secs = pts - capture_stats_start;
+		CHIAKI_LOGI(GetChiakiLog(), "[capture] in=%.1f fps unique=%.1f fps replaced=%d frame=%.1f ms",
+			capture_stats_in / secs, capture_stats_unique / secs, capture_stats_replaced, capture_interval * 1000.0);
+		capture_stats_start = pts;
+		capture_stats_in = 0;
+		capture_stats_unique = 0;
+		capture_stats_replaced = 0;
+	}
+
+	TriggerFfmpegFrameAvailable();
+}
+
+ChiakiFfmpegFrame StreamSession::PullCaptureFrame(int32_t *frames_lost)
+{
+	ChiakiFfmpegFrame out = {};
+	if(frames_lost)
+		*frames_lost = 0;
+	QMutexLocker locker(&capture_mutex);
+	out.frame = capture_frame;
+	out.pts = capture_frame_pts;
+	out.duration = capture_frame_duration;
+	out.recovered = false;
+	capture_frame = nullptr;
+	return out;
 }

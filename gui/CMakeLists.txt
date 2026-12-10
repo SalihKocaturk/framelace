@@ -92,6 +92,8 @@ if(APPLE)
 	list(APPEND SOURCE_FILES
 		include/macMicPermission.h
 		src/macMicPermission.m
+		include/capturesource.h
+		src/capturesource_mac.mm
 		include/macWakeSleep.h
 		src/macWakeSleep.cpp
 		include/macDisplayRate.h
@@ -107,6 +109,12 @@ elseif(WIN32)
 		src/winVsync.cpp
 		include/winDisplayRate.h
 		src/winDisplayRate.cpp
+	)
+endif()
+if(NOT APPLE)
+	list(APPEND SOURCE_FILES
+		include/capturesource.h
+		src/capturesource_stub.cpp
 	)
 endif()
 
@@ -165,7 +173,8 @@ if(NOT CHIAKI_ENABLE_FFMPEG_DECODER)
 	message(FATAL_ERROR "Chiaki GUI requires CHIAKI_ENABLE_FFMPEG_DECODER=ON")
 endif()
 if(APPLE)
-	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit" "-framework CoreGraphics" "-framework CoreVideo")
+	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit" "-framework CoreGraphics" "-framework CoreVideo" "-framework CoreMedia")
+	set_source_files_properties(src/capturesource_mac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 endif()
 
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fanalyzer")
