@@ -7,6 +7,8 @@
 
 #include "capturesource.h"
 
+#include <chiaki/time.h>
+
 #include <QObject>
 
 #include <algorithm>
@@ -148,6 +150,16 @@ void CaptureSource::Impl::Run(AVFormatContext *ctx, FrameCallback frame_cb, Erro
 	AVPacket *pkt = av_packet_alloc();
 	AVFrame *decoded = av_frame_alloc();
 	std::vector<int16_t> pcm;
+	// Frame times from the device's own timestamps: DirectShow stamps every
+	// frame exactly 16.7 ms apart, while the frames reach this thread up to
+	// ~6 ms early or late. Map the timestamps onto the app's clock with the
+	// smallest delay seen (followed slowly, for clock drift) so frame
+	// generation is paced by when the console sent a frame, not by when
+	// this thread got it.
+	const AVRational us = { 1, 1000000 };
+	const AVRational video_tb = ctx->streams[video_index]->time_base;
+	int64_t clock_offset_us = 0;
+	bool have_offset = false;
 
 	while(!stop.load())
 	{
@@ -163,12 +175,27 @@ void CaptureSource::Impl::Run(AVFormatContext *ctx, FrameCallback frame_cb, Erro
 				error_cb(QObject::tr("Capture stopped: %1").arg(ErrorString(r)));
 			break;
 		}
-		const double arrival = av_gettime_relative() / 1000000.0;
+		const int64_t arrival_us = static_cast<int64_t>(chiaki_time_now_monotonic_us());
 
 		if(pkt->stream_index == video_index && avcodec_send_packet(vdec, pkt) >= 0)
 		{
 			while(avcodec_receive_frame(vdec, decoded) >= 0)
 			{
+				int64_t frame_us = arrival_us;
+				const int64_t ts = decoded->best_effort_timestamp != AV_NOPTS_VALUE ? decoded->best_effort_timestamp : decoded->pts;
+				if(ts != AV_NOPTS_VALUE)
+				{
+					const int64_t ts_us = av_rescale_q(ts, video_tb, us);
+					const int64_t offset = arrival_us - ts_us;
+					// First frame, a faster path, or a jump (device restarted its clock)
+					if(!have_offset || offset < clock_offset_us || offset - clock_offset_us > 200000)
+						clock_offset_us = offset;
+					else
+						clock_offset_us += 2; // up to 120 us/s of drift at 60 fps
+					have_offset = true;
+					frame_us = ts_us + clock_offset_us;
+				}
+				const double arrival = frame_us / 1000000.0;
 				AVFrame *out = nullptr;
 				if(decoded->format == AV_PIX_FMT_NV12)
 				{

@@ -10,6 +10,7 @@
 #include <QLoggingCategory>
 #include <deque>
 #include <vector>
+#include <array>
 #include <atomic>
 
 extern "C" {
@@ -392,6 +393,15 @@ private:
     // frame handoff to present, and spacing of presents that show a new image.
     void measPresented(qint64 present_us, bool deferred);
     qint64 direct_pending_in_us = 0;   // handoff time of direct_pending_frame (direct_frame_mutex)
+    qint64 direct_pending_src_us = 0;  // capture card: when the device stamped the frame (0: unknown)
+    // Capture card pacing: delays from device stamp to fgPushFrame, last 64 frames
+    std::array<qint64, 64> fg_src_lat_us = {};
+    int fg_src_lat_n = 0;
+    qint64 fg_src_prev_us = 0;       // previous capture frame's device stamp
+    qint64 fg_src_slip_until_us = 0; // keep the slip buffer until then
+    quint64 fg_stat_src_slips = 0;   // frames a source tick or more late (log)
+    qint64 fg_slip_slack_us = 0;     // lateness the slot timeline may keep (capture, after slips)
+    qint64 fgCaptureTime(qint64 src_us, qint64 now_us);
     qint64 meas_new_in_us = 0;         // handoff time of a real frame newly on screen, not yet presented
     bool meas_new_image = false;       // displayed image changed since the last present
     qint64 meas_last_image_us = 0;

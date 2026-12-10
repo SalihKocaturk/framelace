@@ -3274,6 +3274,11 @@ void QmlMainWindow::presentFrame(ChiakiFfmpegFrame frame, int32_t frames_lost, q
             }
             direct_pending_frame = frame.frame;
             direct_pending_in_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+#ifdef Q_OS_WIN
+            // Capture card frames carry the device's stamp on this clock (capturesource_ffmpeg.cpp)
+            direct_pending_src_us = session && session->IsCaptureMode() && frame.pts > 0.0
+                ? static_cast<qint64>(std::llround(frame.pts * 1000000.0)) : 0;
+#endif
         }
         if (!startup_warmup_frame_active)
             startup_first_real_frame_queued_pending_visibility.storeRelease(1);
@@ -7000,6 +7005,10 @@ void QmlMainWindow::fgReset()
     fg_push_unshown = 0;
     fg_hold_until_us = 0;
     fg_hold_in_us = 0;
+    fg_src_lat_n = 0;
+    fg_src_prev_us = 0;
+    fg_src_slip_until_us = 0;
+    fg_slip_slack_us = 0;
     if (frame_interp)
         frame_interp->reset();
     fg_win_start_us = 0;
@@ -7025,6 +7034,52 @@ void QmlMainWindow::fgUpdateOverlayStats(qint64 now_us)
     fg_win_mid = fg_win_real = 0;
     fg_win_start_us = now_us;
     emit frameGenStatsChanged(); // queued to the stats overlay on the GUI thread
+}
+
+// Capture card: the time to pace a frame by. The device stamps frames on an
+// exact 60 Hz grid, but they reach the render thread after a delay that varies
+// by several ms (decode, conversion, three thread hops). Pacing by arrival
+// turned that into early/late frames, drained generated frames and resyncs.
+// Instead take the stamp plus a delay nearly every recent frame stayed under
+// (second largest of the last 64): steady times, a few ms of added latency.
+qint64 QmlMainWindow::fgCaptureTime(qint64 src_us, qint64 now_us)
+{
+    const qint64 lat = now_us - src_us;
+    if (lat < 0 || lat > 200000) {
+        fg_src_lat_n = 0; // clock jump or restarted device
+        fg_src_prev_us = 0;
+        fg_slip_slack_us = 0;
+        return now_us;
+    }
+    fg_src_lat_us[fg_src_lat_n % fg_src_lat_us.size()] = lat;
+    fg_src_lat_n++;
+    const size_t n = qMin<size_t>(fg_src_lat_n, fg_src_lat_us.size());
+    qint64 top = 0, second = 0;
+    for (size_t i = 0; i < n; i++) {
+        const qint64 v = fg_src_lat_us[i];
+        if (v > top) {
+            second = top;
+            top = v;
+        } else if (v > second) {
+            second = v;
+        }
+    }
+    const qint64 delay = n >= 8 ? second : top;
+    // A source whose cadence slips (a frame shown three times on the 60 Hz
+    // signal, the next one once: OBS does it about twice a second) sends a
+    // frame one tick late. With no slack (2x on a 60 Hz screen) it misses its
+    // slot and the picture stutters, and the drain that follows the early
+    // frame after it costs another stutter. After a slip, let the slot
+    // timeline stay one tick (half a stream frame) behind for a few seconds:
+    // late frames then still make their slot. A clean source never pays it.
+    const qint64 stream_us = static_cast<qint64>(fg_interval_ms * 1000.0);
+    if (fg_src_prev_us > 0 && src_us - fg_src_prev_us > stream_us * 5 / 4 && src_us - fg_src_prev_us < 250000) {
+        fg_stat_src_slips++;
+        fg_src_slip_until_us = src_us + 5000000;
+    }
+    fg_src_prev_us = src_us;
+    fg_slip_slack_us = src_us < fg_src_slip_until_us ? stream_us / 2 : 0;
+    return qMax(src_us + delay, now_us);
 }
 
 void QmlMainWindow::fgPushFrame(const struct pl_frame &frame, qint64 now_us, qint64 in_us)
@@ -7139,7 +7194,7 @@ void QmlMainWindow::fgPushFrame(const struct pl_frame &frame, qint64 now_us, qin
             const qint64 next = snap_near(fg_next_slot_us);
             // Thresholds in stream frames: 2x has two images per frame (step = half), 4x four.
             const qint64 frame_step = (fg_mid_count + 1) * step;
-            if (next - ideal > frame_step) {
+            if (next - ideal > frame_step + fg_slip_slack_us) {
                 // A burst after a stream stall pushed the slot timeline ahead
                 // of real time. Left alone it never comes back: every frame
                 // takes the next slot, the queue limit drops frames before they
@@ -7157,7 +7212,7 @@ void QmlMainWindow::fgPushFrame(const struct pl_frame &frame, qint64 now_us, qin
             } else if (ideal <= next) {
                 v = next;
                 // Later than needed: a stream hiccup or burst left extra latency.
-                fg_behind = next - ideal >= frame_step / 2 ? fg_behind + 1 : 0;
+                fg_behind = next - ideal >= frame_step / 2 + fg_slip_slack_us ? fg_behind + 1 : 0;
             } else {
                 gap = ideal > next; // the frame came too late for its slot
                 fg_behind = 0;
@@ -7591,7 +7646,9 @@ void QmlMainWindow::fgLogStats(qint64 now_us)
         << " tick_late_n=" << fg_tick_late_us.size()
         << " tick_late_p50_ms=" << measPercentile(fg_tick_late_us, 0.5)
         << " tick_late_p99_ms=" << measPercentile(fg_tick_late_us, 0.99)
-        << " tick_late_max_ms=" << (fg_tick_late_us.empty() ? 0.0f : *std::max_element(fg_tick_late_us.begin(), fg_tick_late_us.end()));
+        << " tick_late_max_ms=" << (fg_tick_late_us.empty() ? 0.0f : *std::max_element(fg_tick_late_us.begin(), fg_tick_late_us.end()))
+        << " src_slips=" << fg_stat_src_slips
+        << " src_delay_max_ms=" << (fg_src_lat_n > 0 ? *std::max_element(fg_src_lat_us.begin(), fg_src_lat_us.begin() + qMin<int>(fg_src_lat_n, static_cast<int>(fg_src_lat_us.size()))) / 1000.0 : 0.0);
     fg_tick_late_us.clear();
     fg_t_acquire_ms.clear();
     fg_t_render_ms.clear();
@@ -7600,6 +7657,7 @@ void QmlMainWindow::fgLogStats(qint64 now_us)
     fg_t_interp_ms.clear();
     fg_t_cycle_ms.clear();
     fg_stat_mid = fg_stat_real = fg_stat_skipped = fg_stat_late = fg_stat_nomid = fg_stat_stream_lost = fg_stat_drained = 0;
+    fg_stat_src_slips = 0;
     fg_stat_catch_up = 0;
     fg_stat_lead_raises = 0;
     fg_stat_gap_sum_ms = fg_stat_gap_max_ms = 0.0;
@@ -7948,11 +8006,13 @@ void QmlMainWindow::render()
     if (bypass_frame_queue) {
         AVFrame *incoming = nullptr;
         qint64 incoming_in_us = 0;
+        qint64 incoming_src_us = 0;
         bool reset_direct_frame = false;
         {
             QMutexLocker locker(&direct_frame_mutex);
             std::swap(incoming, direct_pending_frame);
             incoming_in_us = direct_pending_in_us;
+            incoming_src_us = direct_pending_src_us;
             reset_direct_frame = direct_frame_reset.fetchAndStoreRelaxed(0) != 0;
         }
         if (reset_direct_frame) {
@@ -7996,7 +8056,8 @@ void QmlMainWindow::render()
             } else if (fg_frame) {
                 pl_unmap_avframe(placeboGpu(), &direct_frame);
                 direct_frame = {};
-                fgPushFrame(mapped, static_cast<qint64>(chiaki_time_now_monotonic_us()), incoming_in_us);
+                const qint64 push_now_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+                fgPushFrame(mapped, incoming_src_us > 0 ? fgCaptureTime(incoming_src_us, push_now_us) : push_now_us, incoming_in_us);
             } else {
                 direct_frame = mapped;
                 meas_new_in_us = incoming_in_us;
