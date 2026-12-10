@@ -273,6 +273,14 @@ class StreamSession : public QObject
 		int capture_stats_unique = 0;
 		int capture_stats_replaced = 0;
 		QAtomicInteger<int> capture_got_frame{0};
+		QAtomicInteger<int> capture_failed{0};
+		QAtomicInteger<qint64> capture_last_frame_ms{0};
+		QTimer *capture_watchdog = nullptr;
+		unsigned capture_audio_channels = 0;
+		unsigned capture_audio_rate = 0;
+		bool StartCapture(QString *error);
+		void CaptureWatchdog();
+		void OnCaptureAudio(const int16_t *samples, size_t frames, unsigned channels, unsigned rate);
 		void InitCaptureMode(const StreamSessionConnectInfo &connect_info);
 		void OnCaptureFrame(AVFrame *frame, double pts);
 		bool CaptureFrameIsRepeat(const AVFrame *frame);

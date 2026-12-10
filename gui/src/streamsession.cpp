@@ -736,6 +736,9 @@ StreamSession::~StreamSession()
 			delete capture;
 			capture = nullptr;
 		}
+		StopAudioOutDrainThread();
+		if(audio_out)
+			SDL_CloseAudioDevice(audio_out);
 		QMutexLocker locker(&capture_mutex);
 		av_frame_free(&capture_frame);
 		log.PrepareShutdown();
@@ -853,22 +856,13 @@ void StreamSession::Start()
 	if(capture_mode)
 	{
 		QString error;
-		const bool started = capture->Start(capture_device_id,
-			[this](AVFrame *frame, double pts) { OnCaptureFrame(frame, pts); },
-			[this](const QString &message) {
-				QMetaObject::invokeMethod(this, [this, message]() {
-					CHIAKI_LOGE(GetChiakiLog(), "Capture: %s", message.toUtf8().constData());
-					emit SessionQuit(CHIAKI_QUIT_REASON_NONE, message);
-				}, Qt::QueuedConnection);
-			},
-			&error);
-		if(!started)
+		if(!StartCapture(&error))
 			throw ChiakiException(error);
-		CHIAKI_LOGI(GetChiakiLog(), "Capture: %s, %s, repeated frames %s",
-			capture->DeviceName().toUtf8().constData(),
-			capture->ModeDescription().toUtf8().constData(),
-			capture_dedupe ? "dropped (frame generation)" : "kept");
 		session_started = true;
+		capture_watchdog = new QTimer(this);
+		capture_watchdog->setInterval(1000);
+		connect(capture_watchdog, &QTimer::timeout, this, &StreamSession::CaptureWatchdog);
+		capture_watchdog->start();
 		return;
 	}
 	ChiakiErrorCode err = chiaki_session_start(&session);
@@ -883,6 +877,8 @@ void StreamSession::Stop()
 {
 	if(capture_mode)
 	{
+		if(capture_watchdog)
+			capture_watchdog->stop();
 		if(capture)
 			capture->Stop();
 		// Nothing else ends a capture session: report it as Remote Play's quit does
@@ -3034,8 +3030,90 @@ void StreamSession::InitCaptureMode(const StreamSessionConnectInfo &connect_info
 	capture_device_id = connect_info.capture_device;
 	host = connect_info.host;
 	audio_volume = connect_info.audio_volume;
+	audio_buffer_size = connect_info.audio_buffer_size;
+	audio_out_device_name = connect_info.audio_out_device;
+	start_mic_unmuted = false;
 	key_map = connect_info.key_map;
 	capture = new CaptureSource();
+}
+
+bool StreamSession::StartCapture(QString *error)
+{
+	// The capture thread is stopped here, so its state can be reset
+	capture_prev_sig.clear();
+	capture_last_was_repeat = false;
+	capture_last_pts = -1;
+	capture_stats_start = -1;
+	capture_stats_in = capture_stats_unique = capture_stats_replaced = 0;
+	capture_failed.storeRelaxed(0);
+	capture_last_frame_ms.storeRelaxed(static_cast<qint64>(chiaki_time_now_monotonic_ms()));
+
+	const bool started = capture->Start(capture_device_id,
+		[this](AVFrame *frame, double pts) { OnCaptureFrame(frame, pts); },
+		[this](const QString &message) {
+			// The watchdog restarts the card, or ends the session if it is gone
+			CHIAKI_LOGW(GetChiakiLog(), "Capture: %s", message.toUtf8().constData());
+			capture_failed.storeRelaxed(1);
+		},
+		[this](const int16_t *samples, size_t frames, unsigned channels, unsigned rate) {
+			OnCaptureAudio(samples, frames, channels, rate);
+		},
+		error);
+	if(started)
+		CHIAKI_LOGI(GetChiakiLog(), "Capture: %s, %s, repeated frames %s",
+			capture->DeviceName().toUtf8().constData(),
+			capture->ModeDescription().toUtf8().constData(),
+			capture_dedupe ? "dropped (frame generation)" : "kept");
+	return started;
+}
+
+// A card that stops sending (the console was switched off, OBS's virtual camera
+// was stopped and started again) does not always say so: if no frame came for a
+// while, open it again; if it is no longer connected, end the session.
+void StreamSession::CaptureWatchdog()
+{
+	if(!capture || capture->WaitingForPermission())
+		return;
+	const qint64 now = static_cast<qint64>(chiaki_time_now_monotonic_ms());
+	const bool stalled = now - capture_last_frame_ms.loadRelaxed() > 3000;
+	if(!stalled && capture_failed.loadRelaxed() == 0)
+		return;
+
+	bool present = false;
+	for(const CaptureDeviceInfo &device : CaptureSource::Devices())
+		present = present || device.id == capture_device_id;
+	if(!present)
+	{
+		capture_watchdog->stop();
+		capture->Stop();
+		const QString message = tr("The capture device was disconnected.");
+		CHIAKI_LOGE(GetChiakiLog(), "Capture: device gone, ending the session");
+		emit SessionQuit(CHIAKI_QUIT_REASON_NONE, message);
+		return;
+	}
+
+	CHIAKI_LOGI(GetChiakiLog(), "Capture: no frames for %lld ms, opening the device again",
+		static_cast<long long>(now - capture_last_frame_ms.loadRelaxed()));
+	capture->Stop();
+	QString error;
+	if(!StartCapture(&error))
+		CHIAKI_LOGW(GetChiakiLog(), "Capture: could not open again: %s", error.toUtf8().constData());
+}
+
+void StreamSession::OnCaptureAudio(const int16_t *samples, size_t frames, unsigned channels, unsigned rate)
+{
+	if(channels != capture_audio_channels || rate != capture_audio_rate)
+	{
+		capture_audio_channels = channels;
+		capture_audio_rate = rate;
+		// Not blocking: Stop() waits for this thread on the main thread
+		QMetaObject::invokeMethod(this, "InitAudio", Qt::QueuedConnection,
+			Q_ARG(unsigned int, channels), Q_ARG(unsigned int, rate));
+		return;
+	}
+	if(!audio_out || audio_out_sample_size != sizeof(int16_t) * channels)
+		return;
+	PushAudioFrame(const_cast<int16_t *>(samples), frames);
 }
 
 // A 60 Hz signal carrying a 30 fps game repeats every frame. Compare a grid of
@@ -3083,6 +3161,7 @@ bool StreamSession::CaptureFrameIsRepeat(const AVFrame *frame)
 
 void StreamSession::OnCaptureFrame(AVFrame *frame, double pts)
 {
+	capture_last_frame_ms.storeRelaxed(static_cast<qint64>(chiaki_time_now_monotonic_ms()));
 	capture_stats_in++;
 	if(capture_stats_start < 0)
 		capture_stats_start = pts;

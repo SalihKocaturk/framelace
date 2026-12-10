@@ -12,6 +12,7 @@
 
 #include <QObject>
 
+#include <atomic>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -241,6 +242,7 @@ struct CaptureSource::Impl
 	id disconnect_observer = nil;
 	QString device_name;
 	QString mode;
+	std::atomic<bool> waiting_permission{false};
 
 	bool Configure(AVCaptureDevice *device, QString *error);
 	void RemoveObservers();
@@ -380,7 +382,7 @@ CaptureSource::~CaptureSource()
 	delete impl;
 }
 
-bool CaptureSource::Start(const QString &device_id, FrameCallback frame_cb, ErrorCallback error_cb, QString *error)
+bool CaptureSource::Start(const QString &device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback, QString *error)
 {
 	Stop();
 	@autoreleasepool {
@@ -420,12 +422,14 @@ bool CaptureSource::Start(const QString &device_id, FrameCallback frame_cb, Erro
 							cbs->Error(QObject::tr("Framelace was not allowed to use the camera. Allow it in System Settings > Privacy & Security > Camera."));
 							return;
 						}
+						p->waiting_permission = false;
 						QString err;
 						if(!p->Configure(device, &err))
 							cbs->Error(err);
 					});
 				}];
 				impl->mode = QStringLiteral("waiting for camera permission");
+				impl->waiting_permission = true;
 				return true;
 			}
 			default:
@@ -452,6 +456,7 @@ void CaptureSource::Stop()
 	{
 		std::lock_guard<std::mutex> lock(impl->callbacks->mutex);
 		impl->callbacks->active = false;
+		impl->waiting_permission = false;
 		impl->callbacks->frame_cb = nullptr;
 		impl->callbacks->error_cb = nullptr;
 	}
@@ -476,6 +481,11 @@ void CaptureSource::Stop()
 	// New callbacks for a later Start, so a late permission answer for this one
 	// sees it stopped
 	impl->callbacks = std::make_shared<CaptureCallbacks>();
+}
+
+bool CaptureSource::WaitingForPermission() const
+{
+	return impl->waiting_permission;
 }
 
 QString CaptureSource::DeviceName() const

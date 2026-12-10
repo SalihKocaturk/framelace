@@ -6,6 +6,8 @@
 #include <QList>
 #include <QString>
 
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 
 struct AVFrame;
@@ -28,6 +30,9 @@ class CaptureSource
 		// Called on a capture thread if capture stops on its own (device unplugged,
 		// access denied).
 		using ErrorCallback = std::function<void(const QString &message)>;
+		// Called on a capture thread with interleaved signed 16-bit samples, when the
+		// source does not play the card's sound itself (the macOS one does).
+		using AudioCallback = std::function<void(const int16_t *samples, size_t frames, unsigned channels, unsigned rate)>;
 
 		static bool Supported();
 		static QList<CaptureDeviceInfo> Devices();
@@ -39,9 +44,11 @@ class CaptureSource
 
 		// Opens the device and starts delivering frames. Returns false with a
 		// message in error if it could not be opened.
-		bool Start(const QString &device_id, FrameCallback frame_cb, ErrorCallback error_cb, QString *error);
+		bool Start(const QString &device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback audio_cb, QString *error);
 		void Stop();
 
+		// Still waiting for the user to allow camera access
+		bool WaitingForPermission() const;
 		QString DeviceName() const;
 		// The mode that was picked, for the log ("1920x1080 @ 60").
 		QString ModeDescription() const;

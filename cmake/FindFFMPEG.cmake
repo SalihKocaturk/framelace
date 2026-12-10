@@ -200,8 +200,8 @@ _ffmpeg_find(avformat   avformat.h
  avcodec avutil)
 #_ffmpeg_find(avfilter   avfilter.h
 #  avutil)
-#_ffmpeg_find(avdevice   avdevice.h
-#  avformat avutil)
+_ffmpeg_find(avdevice   avdevice.h
+  avformat avutil)
 
 if (TARGET FFMPEG::avutil)
   if(TARGET PkgConfig::FFMPEG_avutil)

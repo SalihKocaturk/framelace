@@ -111,7 +111,23 @@ elseif(WIN32)
 		src/winDisplayRate.cpp
 	)
 endif()
-if(NOT APPLE)
+# Capture card input: AVFoundation on macOS (above), FFmpeg's DirectShow input
+# on Windows, none elsewhere yet
+set(FRAMELACE_CAPTURE_FFMPEG OFF)
+if(WIN32)
+	# The top-level find_package(FFMPEG) already looked for every component
+	if(TARGET FFMPEG::avdevice AND TARGET FFMPEG::swscale AND TARGET FFMPEG::swresample)
+		set(FRAMELACE_CAPTURE_FFMPEG ON)
+	else()
+		message(WARNING "FFmpeg avdevice/swscale/swresample not found: capture card input disabled")
+	endif()
+endif()
+if(FRAMELACE_CAPTURE_FFMPEG)
+	list(APPEND SOURCE_FILES
+		include/capturesource.h
+		src/capturesource_ffmpeg.cpp
+	)
+elseif(NOT APPLE)
 	list(APPEND SOURCE_FILES
 		include/capturesource.h
 		src/capturesource_stub.cpp
@@ -171,6 +187,9 @@ if(CHIAKI_ENABLE_STEAM_SHORTCUT)
 endif()
 if(NOT CHIAKI_ENABLE_FFMPEG_DECODER)
 	message(FATAL_ERROR "Chiaki GUI requires CHIAKI_ENABLE_FFMPEG_DECODER=ON")
+endif()
+if(FRAMELACE_CAPTURE_FFMPEG)
+	target_link_libraries(chiaki FFMPEG::avdevice FFMPEG::swscale FFMPEG::swresample)
 endif()
 if(APPLE)
 	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit" "-framework CoreGraphics" "-framework CoreVideo" "-framework CoreMedia")
