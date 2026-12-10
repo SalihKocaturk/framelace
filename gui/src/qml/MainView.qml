@@ -393,6 +393,8 @@ Pane {
                     iconName: "capture"
                     onClicked: {
                         captureMenu.devices = Chiaki.captureDevices();
+                        captureSoundMenu.devices = Chiaki.captureAudioDevices();
+                        captureSoundMenu.current = Chiaki.captureAudioDevice();
                         captureMenu.popup(captureButton, 0, captureButton.height + 6);
                     }
 
@@ -415,6 +417,39 @@ Pane {
                             height: visible ? implicitHeight : 0
                             enabled: false
                             text: qsTr("No capture card found")
+                        }
+                        MenuSeparator {}
+                        // Where the card's sound comes from. Automatic finds the card's
+                        // own sound input; pick one by hand when it is named differently.
+                        Menu {
+                            id: captureSoundMenu
+                            title: qsTr("Sound")
+                            property var devices: []
+                            property string current: ""
+                            MenuItem {
+                                text: qsTr("Automatic")
+                                checkable: true
+                                checked: captureSoundMenu.current === ""
+                                onTriggered: Chiaki.setCaptureAudioDevice("")
+                            }
+                            MenuItem {
+                                text: qsTr("No sound")
+                                checkable: true
+                                checked: captureSoundMenu.current === "none"
+                                onTriggered: Chiaki.setCaptureAudioDevice("none")
+                            }
+                            MenuSeparator {}
+                            Instantiator {
+                                model: captureSoundMenu.devices
+                                delegate: MenuItem {
+                                    text: modelData.name
+                                    checkable: true
+                                    checked: captureSoundMenu.current === modelData.id
+                                    onTriggered: Chiaki.setCaptureAudioDevice(modelData.id)
+                                }
+                                onObjectAdded: (index, object) => captureSoundMenu.insertItem(index + 3, object)
+                                onObjectRemoved: (index, object) => captureSoundMenu.removeItem(object)
+                            }
                         }
                     }
                 }

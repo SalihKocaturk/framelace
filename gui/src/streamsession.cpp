@@ -3028,6 +3028,7 @@ void StreamSession::InitCaptureMode(const StreamSessionConnectInfo &connect_info
 	capture_mode = true;
 	capture_dedupe = connect_info.capture_dedupe;
 	capture_device_id = connect_info.capture_device;
+	capture_audio_device_id = connect_info.capture_audio_device;
 	host = connect_info.host;
 	audio_volume = connect_info.audio_volume;
 	audio_buffer_size = connect_info.audio_buffer_size;
@@ -3048,7 +3049,7 @@ bool StreamSession::StartCapture(QString *error)
 	capture_failed.storeRelaxed(0);
 	capture_last_frame_ms.storeRelaxed(static_cast<qint64>(chiaki_time_now_monotonic_ms()));
 
-	const bool started = capture->Start(capture_device_id,
+	const bool started = capture->Start(capture_device_id, capture_audio_device_id,
 		[this](AVFrame *frame, double pts) { OnCaptureFrame(frame, pts); },
 		[this](const QString &message) {
 			// The watchdog restarts the card, or ends the session if it is gone

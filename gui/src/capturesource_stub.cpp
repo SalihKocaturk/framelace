@@ -10,11 +10,12 @@ struct CaptureSource::Impl {};
 
 bool CaptureSource::Supported() { return false; }
 QList<CaptureDeviceInfo> CaptureSource::Devices() { return {}; }
+QList<CaptureDeviceInfo> CaptureSource::AudioDevices() { return {}; }
 
 CaptureSource::CaptureSource() : impl(nullptr) {}
 CaptureSource::~CaptureSource() {}
 
-bool CaptureSource::Start(const QString &, FrameCallback, ErrorCallback, AudioCallback, QString *error)
+bool CaptureSource::Start(const QString &, const QString &, FrameCallback, ErrorCallback, AudioCallback, QString *error)
 {
 	if(error)
 		*error = QObject::tr("Capture cards are not supported on this platform yet.");

@@ -250,6 +250,15 @@ bool CaptureSource::Supported()
 	return CaptureFormat() != nullptr;
 }
 
+QList<CaptureDeviceInfo> CaptureSource::AudioDevices()
+{
+	QList<CaptureDeviceInfo> list;
+	for(const DeviceEntry &d : ListDevices())
+		if(d.audio)
+			list.append({ d.id, d.name });
+	return list;
+}
+
 QList<CaptureDeviceInfo> CaptureSource::Devices()
 {
 	QList<CaptureDeviceInfo> list;
@@ -267,7 +276,7 @@ CaptureSource::~CaptureSource()
 	delete impl;
 }
 
-bool CaptureSource::Start(const QString &device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback audio_cb, QString *error)
+bool CaptureSource::Start(const QString &device_id, const QString &audio_device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback audio_cb, QString *error)
 {
 	Stop();
 	const AVInputFormat *fmt = CaptureFormat();
@@ -292,7 +301,13 @@ bool CaptureSource::Start(const QString &device_id, FrameCallback frame_cb, Erro
 			*error = QObject::tr("The capture device is not connected.");
 		return false;
 	}
-	const DeviceEntry *audio = audio_cb ? AudioDeviceFor(impl->device_name, devices) : nullptr;
+	const DeviceEntry *audio = nullptr;
+	if(audio_cb && audio_device_id.isEmpty())
+		audio = AudioDeviceFor(impl->device_name, devices);
+	else if(audio_cb && audio_device_id != QLatin1String(AudioNone))
+		for(const DeviceEntry &d : devices)
+			if(d.audio && d.id == audio_device_id)
+				audio = &d;
 	const QString audio_id = audio ? audio->id : QString();
 	const QString audio_name = audio ? audio->name : QString();
 

@@ -160,10 +160,8 @@ static NSArray<AVCaptureDevice *> *VideoDevices()
 	return discovery.devices;
 }
 
-static AVCaptureDevice *AudioDeviceFor(AVCaptureDevice *video)
+static NSArray<AVCaptureDevice *> *AudioInputs()
 {
-	if([video hasMediaType:AVMediaTypeAudio])
-		return video;
 	NSMutableArray<AVCaptureDeviceType> *types = [NSMutableArray array];
 	if(@available(macOS 14.0, *))
 	{
@@ -182,14 +180,26 @@ static AVCaptureDevice *AudioDeviceFor(AVCaptureDevice *video)
 		discoverySessionWithDeviceTypes:types
 		mediaType:AVMediaTypeAudio
 		position:AVCaptureDevicePositionUnspecified];
+	return discovery.devices;
+}
+
+static AVCaptureDevice *AudioDeviceFor(AVCaptureDevice *video, const QString &choice)
+{
+	if(choice == QLatin1String(CaptureSource::AudioNone))
+		return nil;
+	if(!choice.isEmpty())
+		return [AVCaptureDevice deviceWithUniqueID:choice.toNSString()];
+	if([video hasMediaType:AVMediaTypeAudio])
+		return video;
+	NSArray<AVCaptureDevice *> *inputs = AudioInputs();
 	// A USB capture card shows up as a camera and a microphone of the same model.
 	// Never fall back to another microphone: that would play the room.
-	for(AVCaptureDevice *audio in discovery.devices)
+	for(AVCaptureDevice *audio in inputs)
 	{
 		if(video.modelID.length > 0 && [audio.modelID isEqualToString:video.modelID])
 			return audio;
 	}
-	for(AVCaptureDevice *audio in discovery.devices)
+	for(AVCaptureDevice *audio in inputs)
 	{
 		if([audio.localizedName isEqualToString:video.localizedName])
 			return audio;
@@ -241,6 +251,7 @@ struct CaptureSource::Impl
 	id runtime_error_observer = nil;
 	id disconnect_observer = nil;
 	QString device_name;
+	QString audio_choice;
 	QString mode;
 	std::atomic<bool> waiting_permission{false};
 
@@ -311,7 +322,7 @@ bool CaptureSource::Impl::Configure(AVCaptureDevice *device, QString *error)
 		mode = QStringLiteral("default format");
 
 	// The card's sound, played straight to the speakers
-	AVCaptureDevice *audio_device = AudioDeviceFor(device);
+	AVCaptureDevice *audio_device = AudioDeviceFor(device, audio_choice);
 	if(audio_device && audio_device != device)
 	{
 		AVCaptureDeviceInput *audio_input = [AVCaptureDeviceInput deviceInputWithDevice:audio_device error:nil];
@@ -327,7 +338,8 @@ bool CaptureSource::Impl::Configure(AVCaptureDevice *device, QString *error)
 		mode += QStringLiteral(", sound from %1").arg(QString::fromNSString(audio_device.localizedName));
 	}
 	else
-		mode += QStringLiteral(", no sound device found");
+		mode += audio_choice == QLatin1String(CaptureSource::AudioNone)
+			? QStringLiteral(", sound off") : QStringLiteral(", no sound device found");
 
 	[session commitConfiguration];
 
@@ -382,7 +394,17 @@ CaptureSource::~CaptureSource()
 	delete impl;
 }
 
-bool CaptureSource::Start(const QString &device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback, QString *error)
+QList<CaptureDeviceInfo> CaptureSource::AudioDevices()
+{
+	QList<CaptureDeviceInfo> list;
+	@autoreleasepool {
+		for(AVCaptureDevice *device in AudioInputs())
+			list.append({ QString::fromNSString(device.uniqueID), QString::fromNSString(device.localizedName) });
+	}
+	return list;
+}
+
+bool CaptureSource::Start(const QString &device_id, const QString &audio_device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback, QString *error)
 {
 	Stop();
 	@autoreleasepool {
@@ -394,6 +416,7 @@ bool CaptureSource::Start(const QString &device_id, FrameCallback frame_cb, Erro
 			return false;
 		}
 		impl->device_name = QString::fromNSString(device.localizedName);
+		impl->audio_choice = audio_device_id;
 		{
 			std::lock_guard<std::mutex> lock(impl->callbacks->mutex);
 			impl->callbacks->frame_cb = std::move(frame_cb);

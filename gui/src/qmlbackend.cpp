@@ -1574,6 +1574,28 @@ bool QmlBackend::captureSupported() const
     return CaptureSource::Supported();
 }
 
+QVariantList QmlBackend::captureAudioDevices() const
+{
+    QVariantList list;
+    for (const CaptureDeviceInfo &device : CaptureSource::AudioDevices()) {
+        QVariantMap m;
+        m["id"] = device.id;
+        m["name"] = device.name;
+        list.append(m);
+    }
+    return list;
+}
+
+QString QmlBackend::captureAudioDevice() const
+{
+    return settings->GetCaptureAudioDevice();
+}
+
+void QmlBackend::setCaptureAudioDevice(const QString &device_id)
+{
+    settings->SetCaptureAudioDevice(device_id);
+}
+
 void QmlBackend::connectToCaptureDevice(const QString &device_id, const QString &device_name)
 {
     if (session) {
@@ -1614,6 +1636,7 @@ void QmlBackend::connectToCaptureDevice(const QString &device_id, const QString 
             zoom,
             stretch);
     info.capture_device = device_id;
+    info.capture_audio_device = settings->GetCaptureAudioDevice();
     qCInfo(chiakiGui) << "Starting capture card session:" << device_name;
     createSession(info);
 }

@@ -193,6 +193,9 @@ public:
     Q_INVOKABLE void connectToHost(int index, QString nickname = QString());
     Q_INVOKABLE QVariantList captureDevices() const;
     Q_INVOKABLE bool captureSupported() const;
+    Q_INVOKABLE QVariantList captureAudioDevices() const;
+    Q_INVOKABLE QString captureAudioDevice() const;
+    Q_INVOKABLE void setCaptureAudioDevice(const QString &device_id);
     Q_INVOKABLE void connectToCaptureDevice(const QString &device_id, const QString &device_name);
     Q_INVOKABLE void stopSession(bool sleep);
     Q_INVOKABLE void sessionGoHome();

@@ -36,6 +36,11 @@ class CaptureSource
 
 		static bool Supported();
 		static QList<CaptureDeviceInfo> Devices();
+		// Sound inputs that can carry a card's sound
+		static QList<CaptureDeviceInfo> AudioDevices();
+		// For Start's audio_device_id
+		static constexpr const char *AudioAuto = "";
+		static constexpr const char *AudioNone = "none";
 
 		CaptureSource();
 		~CaptureSource();
@@ -43,8 +48,9 @@ class CaptureSource
 		CaptureSource &operator=(const CaptureSource &) = delete;
 
 		// Opens the device and starts delivering frames. Returns false with a
-		// message in error if it could not be opened.
-		bool Start(const QString &device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback audio_cb, QString *error);
+		// message in error if it could not be opened. audio_device_id picks the
+		// sound input: AudioAuto finds the card's own, AudioNone plays nothing.
+		bool Start(const QString &device_id, const QString &audio_device_id, FrameCallback frame_cb, ErrorCallback error_cb, AudioCallback audio_cb, QString *error);
 		void Stop();
 
 		// Still waiting for the user to allow camera access

@@ -127,6 +127,7 @@ class SdeckHapticsWorker;
 		// Set for capture card mode: the picture comes from this video input on the
 		// computer instead of Remote Play, and nothing is sent to a console.
 		QString capture_device;
+		QString capture_audio_device;
 		// Drop the repeated frames a 60 Hz signal carries for a 30 fps game
 		bool capture_dedupe = false;
 
@@ -256,6 +257,7 @@ class StreamSession : public QObject
 		bool capture_mode = false;
 		bool capture_dedupe = false;
 		QString capture_device_id;
+		QString capture_audio_device_id;
 		CaptureSource *capture = nullptr;
 		QMutex capture_mutex;
 		AVFrame *capture_frame = nullptr;

@@ -414,6 +414,9 @@ class Settings : public QObject
 		void SetAudioBufferSize(unsigned int size);
 		
 		QString GetAudioOutDevice() const;
+		// Capture card sound input: empty finds the card's own, "none" plays nothing
+		QString GetCaptureAudioDevice() const;
+		void SetCaptureAudioDevice(QString device_id);
 		void SetAudioOutDevice(QString device_name);
 
 		QString GetAudioInDevice() const;

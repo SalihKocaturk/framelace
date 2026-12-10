@@ -834,6 +834,16 @@ QString Settings::GetAudioOutDevice() const
 	return settings.value("settings/audio_out_device").toString();
 }
 
+QString Settings::GetCaptureAudioDevice() const
+{
+	return settings.value("settings/capture_audio_device").toString();
+}
+
+void Settings::SetCaptureAudioDevice(QString device_id)
+{
+	settings.setValue("settings/capture_audio_device", device_id);
+}
+
 QString Settings::GetAudioInDevice() const
 {
 	return settings.value("settings/audio_in_device").toString();
