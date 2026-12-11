@@ -17,7 +17,7 @@ jobs:
       CXX: clang-cl.exe
       VULKAN_SDK: C:\VulkanSDK\
       triplet: x64-windows
-      vcpkg_baseline: 42bb0d9e8d4cf33485afb9ee2229150f79f61a1f
+      vcpkg_baseline: 22b162da8acb1595bf4caba130314d5ef276f79f
       dep_folder: deps
       libplacebo_tag: v7.387.0
       sdl2_compat_tag: 2.32.74
@@ -124,7 +124,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/AppData/Local/vcpkg/archives
-          key: windows-x64-vcpkg-42bb0d9e-cmake331-v1
+          key: windows-x64-vcpkg-22b162da-cmake331-v1
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
