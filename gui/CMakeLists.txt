@@ -45,6 +45,7 @@ set(SOURCE_FILES
 	src/qml/qml.qrc
 	include/qmlmainwindow.h
 	src/qmlmainwindow.cpp
+	src/qmlmainwindow_framegen.cpp
 	include/frameinterpolator.h
 	src/frameinterpolator.cpp
 	include/framegenlaunch.h
