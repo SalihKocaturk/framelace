@@ -11,6 +11,8 @@ jobs:
     name: Build chiaki-ng win_x64 (VC)
     runs-on: windows-latest
     env:
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+      VCPKG_KEEP_ENV_VARS: CMAKE_POLICY_VERSION_MINIMUM
       CC: clang-cl.exe
       CXX: clang-cl.exe
       VULKAN_SDK: C:\VulkanSDK\
@@ -115,6 +117,14 @@ jobs:
         run: |
           mkdir build
 
+      - name: Select CMake 3 for legacy ports
+        run: |
+          python -m pip install 'cmake==3.31.6'
+          python -c "import cmake;print(cmake.CMAKE_BIN_DIR)" >> $env:GITHUB_PATH
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: windows-x64-vcpkg-42bb0d9e-cmake331-v1
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
