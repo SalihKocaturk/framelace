@@ -53,17 +53,20 @@ jobs:
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - name: Setup Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: "6.12.*"
+          version: "6.10.2"
+          arch: 'win64_msvc2022_64'
+          aqtversion: '>=3.3.0'
+          cache: true
           host: 'windows'
           target: 'desktop'
           modules: 'qtwebengine qtpositioning qtwebchannel qtwebsockets qtserialport'
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
       - name: Install pip dependencies
         run: |
           ${{ env.pythonLocation }}\python.exe -m pip install --upgrade pip
