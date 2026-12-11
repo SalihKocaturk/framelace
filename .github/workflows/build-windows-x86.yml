@@ -103,14 +103,13 @@ jobs:
           cmake --build build --config Release
           cmake --install build
 
-      - name: Setup shaderc
+      - name: Use Vulkan SDK shaderc
         run: |
-          $ProgressPreference = 'SilentlyContinue'
-          $url = ((Invoke-WebRequest -UseBasicParsing -Uri "https://storage.googleapis.com/shaderc/badges/build_link_windows_vs2019_release.html").Content | Select-String -Pattern 'url=(.*)"').Matches.Groups[1].Value
-          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile .\shaderc.zip
-          Expand-Archive -LiteralPath "shaderc.zip" -DestinationPath "."
-          cp "./install/*" "./${{ env.dep_folder }}" -Force -Recurse
-          rm "./install" -r -force
+          $sdk = 'C:/VulkanSDK'
+          Copy-Item "$sdk/Bin/shaderc_shared.dll" deps/bin/
+          Copy-Item "$sdk/Lib/shaderc_shared.lib" deps/lib/
+          New-Item -ItemType Directory -Force deps/lib/pkgconfig | Out-Null
+          @('Name: shaderc','Description: Vulkan SDK shader compiler','Version: 0',"Libs: -L$sdk/Lib -lshaderc_shared","Cflags: -I$sdk/Include") | Set-Content deps/lib/pkgconfig/shaderc.pc -Encoding ascii
 
       - name: Make build directory
         run: |
@@ -137,7 +136,7 @@ jobs:
           -Dcpp_args="/I ${{ env.VULKAN_SDK }}Include" `
           -Dc_link_args="/LIBPATH:${{ env.VULKAN_SDK }}Lib" `
           -Dcpp_link_args="/LIBPATH:${{ env.VULKAN_SDK }}Lib" `
-          -Ddemos=false `
+          -Dshaderc=enabled -Ddemos=false `
           ./build
           ninja -C./build
           ninja -C./build install
@@ -170,8 +169,8 @@ jobs:
           $out = 'Framelace-RTX'
           mkdir $out
           Copy-Item build\gui\framelace.exe,build\third-party\cpp-steam-tools\cpp-steam-tools.dll $out
-          Copy-Item 'deps\bin\*.dll' $out -Force
           Copy-Item "$env:VCPKG_INSTALLED_DIR\x64-windows\bin\*.dll" $out -Force
+          Copy-Item 'deps\bin\*.dll' $out -Force
           'import QtWebEngine' | Set-Content gui\src\qml\qtwebengine_import.qml -Encoding ascii
           windeployqt.exe --no-translations --qmldir=gui\src\qml --release "$out\framelace.exe"
           if ($LASTEXITCODE) { throw 'Qt deployment failed' }
