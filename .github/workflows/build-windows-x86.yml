@@ -111,7 +111,13 @@ jobs:
           Copy-Item "$sdk/Bin/shaderc_shared.dll" deps/bin/
           Copy-Item "$sdk/Lib/shaderc_shared.lib" deps/lib/
           New-Item -ItemType Directory -Force deps/lib/pkgconfig | Out-Null
-          @('Name: shaderc','Description: Vulkan SDK shader compiler','Version: 0',"Libs: -L$sdk/Lib -lshaderc_shared","Cflags: -I$sdk/Include") | Set-Content deps/lib/pkgconfig/shaderc.pc -Encoding ascii
+          $versionText = (& "$sdk/Bin/glslc.exe" --version | Out-String)
+          Write-Host $versionText
+          if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '(?im)^\s*shaderc\s+v?(\d{4}\.\d+(?:\.\d+)?)') {
+            throw 'Cannot determine shaderc version from Vulkan SDK glslc'
+          }
+          $shadercVersion = $Matches[1]
+          @('Name: shaderc','Description: Vulkan SDK shader compiler',"Version: $shadercVersion","Libs: -L$sdk/Lib -lshaderc_shared","Cflags: -I$sdk/Include") | Set-Content deps/lib/pkgconfig/shaderc.pc -Encoding ascii
 
       - name: Make build directory
         run: |
