@@ -180,9 +180,9 @@ jobs:
         run: |
           cmake --build build --config Release --clean-first --target chiaki
 
-      - name: Deploy Framelace RTX portable
+      - name: Deploy Framelace portable
         run: |
-          $out = 'Framelace-RTX'
+          $out = 'Framelace'
           mkdir $out
           Copy-Item build\gui\framelace.exe,build\third-party\cpp-steam-tools\cpp-steam-tools.dll $out
           Copy-Item "$env:VCPKG_INSTALLED_DIR\x64-windows\bin\*.dll" $out -Force
@@ -194,7 +194,7 @@ jobs:
           Get-FileHash "$out\framelace.exe"
       - uses: actions/upload-artifact@v7
         with:
-          name: Framelace-RTX-Windows-x64
-          path: Framelace-RTX/
+          name: Framelace-Windows-x64
+          path: Framelace/
           if-no-files-found: error
           retention-days: 14
