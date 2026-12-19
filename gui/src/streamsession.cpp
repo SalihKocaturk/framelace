@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
 #include <streamsession.h>
+#include "framepolicy.h"
+#include <QSettings>
+#include <QDebug>
 #include <settings.h>
 #include <controllermanager.h>
 
@@ -484,6 +487,17 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	chiaki_connect_info.ps5 = chiaki_target_is_ps5(connect_info.target);
 	chiaki_connect_info.host = host_str.constData();
 	chiaki_connect_info.video_profile = connect_info.video_profile;
+	// Local PS5 at 1080p with bitrate set to Auto: start from the rate learned last time.
+	QString autoKey;
+	int startRate = 0;
+	if (chiaki_connect_info.ps5 && connect_info.duid.isEmpty() && isLocalAddress(host)
+		&& connect_info.settings && !connect_info.settings->GetBitrateLocalPS5()
+		&& connect_info.video_profile.height == 1080) {
+		autoKey = QStringLiteral("autobitrate/local1080/") + QString::number(qHash(host, 0));
+		startRate = qBound(15000, QSettings().value(autoKey, 30000).toInt(), 50000);
+		chiaki_connect_info.video_profile.bitrate = startRate;
+		qInfo() << "[autobitrate] start kbps" << startRate;
+	}
 	chiaki_connect_info.video_profile_auto_downgrade = true;
 	chiaki_connect_info.enable_keyboard = false;
 	chiaki_connect_info.enable_idr_on_fec_failure = connect_info.enable_idr_on_fec_failure;
@@ -698,7 +712,21 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	QTimer *packet_loss_timer = new QTimer(this);
 	packet_loss_timer->setInterval(200);
 	packet_loss_timer->start();
-	connect(packet_loss_timer, &QTimer::timeout, this, [this]() {
+	connect(packet_loss_timer, &QTimer::timeout, this, [this, autoKey, startRate, samples=0, bad=0, clean=0, saved=startRate]() mutable {
+		if (!autoKey.isEmpty() && measured_bitrate > 0) {
+			const double loss = session.stream_connection.congestion_control.packet_loss;
+			bad += loss >= 0.01;
+			clean = loss < 0.001 ? clean + 1 : 0;
+			if (++samples >= 25) {
+				const int next = framepolicy::recommend(startRate, saved, bad, clean);
+				if (next != saved) {
+					QSettings().setValue(autoKey, next);
+					qInfo() << "[autobitrate] next session kbps" << next << "bad samples" << bad;
+					saved = next;
+				}
+				samples = bad = 0;
+			}
+		}
 		if(packet_loss_history.size() > 10)
 			packet_loss_history.takeFirst();
 		packet_loss_history.append(session.stream_connection.congestion_control.packet_loss);

@@ -1686,11 +1686,11 @@ DialogView {
                             return rate;
                         }
                         Layout.preferredWidth: 200
-                        from: 2
+                        from: 0
                         to: 100
                         stepSize: 1
-                        value: Chiaki.settings.bitrateLocalPS5 / 1000 ? (Chiaki.settings.bitrateLocalPS5 / 1000) : bitrate
-                        onMoved: Chiaki.settings.bitrateLocalPS5 = value * 1000;
+                        value: Chiaki.settings.bitrateLocalPS5 / 1000
+                        onMoved: Chiaki.settings.bitrateLocalPS5 = value < 2 ? 0 : value * 1000;
                         KeyNavigation.up: fpsLocalPS5
                         KeyNavigation.down: codecLocalPS5
                         KeyNavigation.priority: KeyNavigation.BeforeItem
@@ -1701,7 +1701,7 @@ DialogView {
                                 verticalCenter: parent.verticalCenter
                                 leftMargin: 10
                             }
-                            text: (parent.value) + qsTr(" Mbps") + qsTr(" (%1 Mbps)").arg(parent.bitrate.toFixed(0))
+                            text: parent.value < 2 ? qsTr("Auto") : parent.value + qsTr(" Mbps")
                         }
                     }
 
