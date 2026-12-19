@@ -1,4 +1,5 @@
 #include "qmlmainwindow.h"
+#include "framepolicy.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7160,7 +7161,7 @@ void QmlMainWindow::fgPushFrame(const struct pl_frame &frame, qint64 now_us, qin
         fg_queue.clear();
         due = now_us + fg_buffer_us;
     }
-    while (fg_queue.size() >= 3) {
+    while (fg_queue.size() >= 2) {
         pl_unmap_avframe(placeboGpu(), &fg_queue.front().frame);
         fg_queue.pop_front();
         fg_stat_skipped++;
@@ -7284,6 +7285,14 @@ bool QmlMainWindow::fgProcessDue(qint64 now_us)
             continue;
         }
         if (fg_mids_left > 0) {
+            // Skip generated frames whose slot already passed instead of showing them late.
+            const qint64 mid_step_us = fg_vsync_period_us > 0 ? fg_vsync_period_us : half_us;
+            const int expired_mids = framepolicy::skip(now_us - fg_next_mid_due_us, mid_step_us, fg_mids_left);
+            fg_mids_left -= expired_mids;
+            fg_mid_index += expired_mids;
+            fg_next_mid_due_us += expired_mids * mid_step_us;
+            if (!fg_mids_left)
+                continue;
             // 4x: the next generated frame of this pair
             if (now_us + slack_us < fg_next_mid_due_us)
                 break;
@@ -7336,6 +7345,10 @@ bool QmlMainWindow::fgProcessDue(qint64 now_us)
         const struct pl_frame *a = fg_shown.num_planes > 0 ? &fg_shown : nullptr;
         // Still interpolate when draining (keeps the interpolator's history
         // in step), but show the real frame now instead of mid + real.
+        // All generated phases already expired, or the frame is 40 ms stale: show it directly.
+        const int expired = next.slot_us ? 0 : framepolicy::skip(now_us - next.due_us, half_us, fg_mid_count);
+        if (a && (expired == fg_mid_count || (next.in_us > 0 && now_us - next.in_us >= 40000)))
+            fg_drain = true;
         const bool drain = fg_drain && a;
         const qint64 interp_begin_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
         const bool interpolated = frame_interp && frame_interp->interpolate(a, &next.frame);
@@ -7349,12 +7362,12 @@ bool QmlMainWindow::fgProcessDue(qint64 now_us)
             const qint64 later_lead_us = qMin<qint64>(present_lead_us, 6000);
             fg_real_due_us = next.slot_us > 0
                 ? next.slot_us + fg_mid_count * fg_vsync_period_us - later_lead_us
-                : qMax(next.due_us, now_us) + fg_mid_count * half_us;
-            fg_mid_index = 0;
-            fg_mids_left = fg_mid_count - 1;
+                : next.due_us + fg_mid_count * half_us;
+            fg_mid_index = expired;
+            fg_mids_left = fg_mid_count - 1 - expired;
             fg_next_mid_due_us = next.slot_us > 0
                 ? next.slot_us + fg_vsync_period_us - later_lead_us
-                : qMax(next.due_us, now_us) + half_us;
+                : next.due_us + (expired + 1) * half_us;
             meas_gap_expected = next.gap;
             fg_showing_mid = true;
             fg_mid_shown_us = now_us;
